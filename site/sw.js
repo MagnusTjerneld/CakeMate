@@ -1,6 +1,6 @@
 // Makes the game work offline. Files come from the network when it answers, so a new version shows at once;
 // the saved copy steps in when it does not.
-const CACHE = 'cakemate-3', PATIENCE = 4000;
+const CACHE = 'cakemate-4', PATIENCE = 4000;
 const FILES = ['./', 'chess.js', 'game.js', 'models.js', 'audio.js', 'flat.js', 'pieces.webp', 'logo.webp', 'icon.png', 'icon-192.png', 'manifest.webmanifest', 'lib/figtree/figtree.woff2',
   'lib/three/three.module.min.js', 'lib/three/addons/controls/OrbitControls.js', 'lib/three/addons/utils/BufferGeometryUtils.js', 'lib/three/addons/geometries/RoundedBoxGeometry.js'];
 
