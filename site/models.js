@@ -247,18 +247,18 @@ function pearls(parts, color, n, R, y, r = .028, turnBy = .35) {
 /* ---------- Pawns: macarons with a truffle and a topping ---------- */
 
 const GREEN = '#6fae3a';
-// shell, truffle, freckle and pearl colours by file, a to h
-const FLAVOURS = [
-  ['#a8704f', '#6b3623', '#4a2013', '#8d5638'], ['#f5788c', '#f8899a', '#d84a66', '#f79aaa'], ['#8288e6', '#8c93ee', '#5a5fc4', '#a49ae8'], ['#efb667', '#ffefd0', '#c98f4e', '#d9a04f'],
-  ['#a9c463', '#b3cd70', '#7f9f36', '#a8b83e'], ['#ffd23f', '#ffdc52', '#e0a81c', '#f0b84a'], ['#ff9d57', '#ffab68', '#e57b30', '#ffb25e'], ['#cc8fe2', '#d39cea', '#a266c0', '#b79af0'],
-];
+// The whole body shows the side, white or dark chocolate; only the topping shows the file
+const BODY = {
+  white: { shell: '#fff2dd', fill: '#e9c68c', rope: '#fff3dc', pearl: '#fffdf6', truffle: '#fffaf0', freckle: '#e3c79c', drizzle: '#6b3623' },
+  brown: { shell: '#653020', fill: '#bd7c5c', rope: '#87492f', pearl: '#b87655', truffle: '#5a2a1a', freckle: '#3a160c', drizzle: '#c98f6a' },
+};
 const TOP = .872; // top of the truffle
 
 const TOPPINGS = [
-  p => { // chocolate curls
+  (p, white) => { // chocolate curls, milk chocolate on the dark side
     const tube = (L, r) => turn([[r * .55, -L / 2], [r * .9, -L / 2], [r, -L / 2 + .012], [r, L / 2 - .012], [r * .9, L / 2], [r * .55, L / 2], [r * .5, L / 2 - .02], [r * .5, -L / 2 + .02], [r * .55, -L / 2]], 22);
-    p.add(place(tube(.23, .058), { r: [.25, .35, 1.25], t: [.02, TOP + .035, .03] }), '#6e3723', { gloss: true });
-    p.add(place(tube(.17, .034), { r: [-.1, -.5, 1.5], t: [-.03, TOP + .01, .1] }), C.choc, { gloss: true });
+    p.add(place(tube(.23, .058), { r: [.25, .35, 1.25], t: [.02, TOP + .035, .03] }), white ? '#6e3723' : '#c08258', { gloss: true });
+    p.add(place(tube(.17, .034), { r: [-.1, -.5, 1.5], t: [-.03, TOP + .01, .1] }), white ? C.choc : '#a96a45', { gloss: true });
   },
   p => { // strawberry
     const berry = new Parts(), prof = [[0, 0], [.03, .006], [.062, .045], [.088, .1], [.092, .14], [.07, .175], [.03, .185], [0, .18]];
@@ -278,13 +278,13 @@ const TOPPINGS = [
     p.add(place(leaf(.16, .042), { r: [-.35, -1.9, 0], t: [-.03, TOP + .05, -.01] }), GREEN);
     p.add(place(leaf(.15, .04), { r: [-.9, -2.9, 0], t: [.01, TOP + .05, -.02] }), GREEN);
   },
-  p => { // biscuit and crumbs
+  (p, white) => { // biscuit and crumbs
     const m = { r: [-.18, -.2, -.3], t: [.055, TOP + .065, -.02] };
     p.add(place(new RoundedBoxGeometry(.19, .2, .035, 2, .012), m), '#e9a548');
     const g = []; for (let i = 0; i < 9; i++) g.push(new THREE.SphereGeometry(.008, 6, 5).translate((i % 3 - 1) * .05, ((i / 3 | 0) - 1) * .052, .017));
     p.add(place(mergeGeometries(g), m), '#a8642a', { line: false });
-    dots(p, '#8a4a28', 26, 9, .021, onBall(.215, .665, .62, .97), { flat: .9 });
-    dots(p, '#b97a45', 34, 3, .01, onBall(.215, .665, .25, .8));
+    dots(p, white ? '#8a4a28' : '#d99a55', 26, 9, .021, onBall(.215, .665, .62, .97), { flat: .9 });
+    dots(p, white ? '#b97a45' : '#e9b673', 34, 3, .01, onBall(.215, .665, .25, .8));
   },
   p => { // pistachios
     p.add(place(ball(.1), { s: [.58, .5, 1], r: [-.35, .75, 0], t: [-.045, TOP + .035, 0] }), '#86ab3a', { gloss: true });
@@ -325,7 +325,7 @@ const TOPPINGS = [
 ];
 
 function pawn(white, f) {
-  const p = new Parts(), [shell, truffle, freckle, pearl] = FLAVOURS[f], fill = white ? C.cream : C.dark;
+  const p = new Parts(), { shell, fill, rope: cream, pearl, truffle, freckle, drizzle } = white ? BODY.white : BODY.brown;
   const foot = y => surf((u, v) => {
     const a = u * TAU, b = v * TAU, w = 1 + .34 * sin(a * 23) * sin(a * 9 + 1) + .22 * sin(a * 37 + 2 * b);
     return [cos(a) * (.352 + .028 * w * cos(b)), y + .024 * w * sin(b), sin(a) * (.352 + .028 * w * cos(b))];
@@ -335,12 +335,12 @@ function pawn(white, f) {
   p.add(slab(.362, .145, .25, { edge: .045 }), fill, { gloss: !white });
   p.add(foot(.248), shell, { line: false });
   p.add(turn([[0, .25], [.365, .252], [.384, .275], [.382, .32], [.362, .37], [.315, .415], [.24, .442], [.12, .452], [0, .454]]), shell);
-  p.add(rope(.168, .098, .488, { twist: 7 }), white ? C.cream : '#8a4d33', { gloss: !white });
-  pearls(p, white ? pearl : '#b87655', 7, .225, .55, .021);
+  p.add(rope(.168, .098, .488, { twist: 7 }), cream, { gloss: !white });
+  pearls(p, pearl, 7, .225, .55, .021);
   p.add(ball(.215, 0, .665, 0, 28), truffle, { gloss: true });
   if (f) dots(p, freckle, 46, 20 + f, .0062, onBall(.215, .665, -.5, .9));
-  else for (let i = -3; i < 4; i++) { const d = i * .054, r = sqrt(.215 * .215 - d * d); p.add(place(new THREE.TorusGeometry(r, .0085, 6, 40).translate(0, 0, d), { r: [1.15, .5, 0], t: [0, .665, 0] }), '#d09a74', { line: false }); }
-  TOPPINGS[f](p);
+  else for (let i = -3; i < 4; i++) { const d = i * .054, r = sqrt(.215 * .215 - d * d); p.add(place(new THREE.TorusGeometry(r, .0085, 6, 40).translate(0, 0, d), { r: [1.15, .5, 0], t: [0, .665, 0] }), drizzle, { line: false }); }
+  TOPPINGS[f](p, white);
   return p;
 }
 

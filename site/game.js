@@ -180,7 +180,7 @@ function crumbs(pos, colors) {
   tween(620, t => g.children.forEach((m, i) => { const [x, y, z, p] = v[i]; m.position.set(p.x + x * t, Math.max(.03, p.y + y * t - 3.4 * t * t), p.z + z * t); m.rotation.set(t * 9, t * 7, 0); m.scale.setScalar(1 - t * .8); }), t => t).then(() => scene.remove(g));
 }
 const crumbMats = {}, crumbMat = c => crumbMats[c] ??= paintMaterial({ color: c, still: true });
-const CRUMBS = ['#a8704f #6b3623', '#f5788c #e8303f', '#8288e6 #4a5fb8', '#efb667 #8a4a28', '#a9c463 #7d9130', '#ffd23f #fff6d8', '#ff9d57 #ffbf2e', '#cc8fe2 #8a6ad0'];
+const CRUMBS = ['#8a5236', '#e8303f', '#4a5fb8', '#e9a548', '#86ab3a', '#ffd23f', '#ffbf2e', '#8a6ad0']; // topping colour by file
 
 /* ---------- Sound ---------- */
 setAudio(opt);
@@ -223,7 +223,7 @@ async function play(m, dropped) {
   if (mine !== epoch) return;
   g.rotation.z = 0; puff(to, victim ? 9 : 5, victim ? .62 : .46);
   if (victim) {
-    eaten.push(victim.name.slice(0, 3)); crumbs(at(cs), (CRUMBS[victim.userData.file]).split(' ').concat(victim.userData.white ? '#fff0d2' : '#40190f'));
+    eaten.push(victim.name.slice(0, 3)); crumbs(at(cs), victim.userData.white ? ['#fffaf0', '#f2d6a2', CRUMBS[victim.userData.file]] : ['#653020', '#40190f', CRUMBS[victim.userData.file]]);
     tween(190, t => victim.scale.set(SCALE * (1 + t * .25), SCALE * (1 - t) + .001, SCALE * (1 + t * .25))).then(() => scene.remove(victim));
   }
   if (m.promo) { scene.remove(g); const q = spawn(m.promo * -game.turn, m.to & 7, m.to); tween(320, t => q.scale.setScalar(SCALE * (.2 + .8 * t + .25 * Math.sin(Math.PI * t)))); }
