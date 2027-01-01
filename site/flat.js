@@ -33,7 +33,7 @@ function rim(h, r, n, wave = 0) {
 }
 
 export class FlatRenderer {
-  shadowMap = {}; info = { flat: true }; ratio = 1; w = 1; h = 1; seen = ''; painted = ''; shown = new Map();
+  shadowMap = {}; info = { flat: true }; ratio = 1; w = 1; h = 1; seen = ''; painted = ''; two = false; shown = new Map();
   constructor(pictures) {
     this.pictures = pictures; this.domElement = document.createElement('div'); this.domElement.style.cssText = 'position:relative;overflow:hidden;touch-action:none;isolation:isolate';
     this.sides = make('canvas', 'width:100%;height:100%', this.domElement); // what the board stands on: its edge and its shadow
@@ -45,7 +45,7 @@ export class FlatRenderer {
   setSize(w, h) { this.w = w; this.h = h; plain(this.sides, Math.max(1, Math.floor(w * this.ratio)), Math.max(1, Math.floor(h * this.ratio))); this.domElement.style.width = w + 'px'; this.domElement.style.height = h + 'px'; this.seen = ''; }
   // The picture of one piece as an image address, for the trays
   shot(id) { const c = plain(document.createElement('canvas'), 112, 140); this.stamp(pen(c), id, 112, 140); return c.toDataURL(); }
-  stamp(x, id, w, h) { const row = (id[1] === 'b' ? 2 : 0) + (id[0] === 'p' ? 1 : 0); x.drawImage(this.pictures, id[2] * CELL.w, row * CELL.h, CELL.w, CELL.h, 0, 0, w, h); }
+  stamp(x, id, w, h) { const row = id[0] !== 'p' ? (id[1] === 'b' ? 2 : 0) : (id[1] === 'b' ? 3 : 1) + (this.two ? (id[1] === 'b' ? 2 : 3) : 0); x.drawImage(this.pictures, id[2] * CELL.w, row * CELL.h, CELL.w, CELL.h, 0, 0, w, h); }
 
   // The page elements for one thing in the scene
   build(o) {

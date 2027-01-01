@@ -11,7 +11,7 @@ const calm = matchMedia('(prefers-reduced-motion: reduce)'), SCALE = 1.1;
 /* ---------- State: the list of moves is the whole game ---------- */
 let saved = {};
 try { saved = JSON.parse(localStorage.getItem('cakemate')) || {}; } catch {}
-const opt = { mode: ['w', 'b', '2'].includes(saved.mode) ? saved.mode : 'w', level: LEVELS[saved.level] ? saved.level : 'medium', sound: saved.sound !== false, music: saved.music !== false };
+const opt = { mode: ['w', 'b', '2'].includes(saved.mode) ? saved.mode : 'w', level: LEVELS[saved.level] ? saved.level : 'medium', sound: saved.sound !== false, music: saved.music !== false, colors: saved.colors === true };
 let list = [], sans = [], game = new Chess(), flipped = opt.mode === 'b';
 for (const q of Array.isArray(saved.list) ? saved.list : []) { const m = find(q); if (!m) break; sans.push(game.san(m)); game.make(m); list.push({ from: m.from, to: m.to, promo: m.promo }); }
 const snapshot = () => ({ ...opt, list });
@@ -42,7 +42,7 @@ async function open3d() {
   }
   console.warn('No 3D view:', why || 'no reason given'); disk.set('starting', 0); return null;
 }
-async function openFlat() { const pictures = new Image(); pictures.src = 'pieces.webp'; await pictures.decode(); return new FlatRenderer(pictures); }
+async function openFlat() { const pictures = new Image(); pictures.src = 'pieces.webp?2'; await pictures.decode(); return new FlatRenderer(pictures); }
 const in3d = await open3d(), renderer = in3d || await openFlat(), light = level > 0 || !in3d; if (light) simplify();
 let started = false;
 renderer.domElement.addEventListener('webglcontextlost', () => {
@@ -74,20 +74,22 @@ if (!in3d) Object.assign(renderer, { sun: key, sheet: board.sheet, skip: [board.
 const at = s => new THREE.Vector3((s & 7) - 3.5, 0, 3.5 - (s >> 4));
 const squareAt = p => { const f = Math.floor(p.x + 4), r = Math.floor(4 - p.z); return f >= 0 && f < 8 && r >= 0 && r < 8 ? r * 16 + f : -1; };
 
-// Small pictures of the models for the trays and the promotion choice
-const shots = {};
-if (!in3d) for (const c of 'wb') for (let f = 0; f < 8; f++) for (const t of ['rnbqkbnr'[f], 'p']) shots[t + c + f] = renderer.shot(t + c + f);
-else {
+// Small pictures of the models for the trays and the promotion choice; a pawn has one in each set of colours
+const shots = {}, shotKey = id => id + (opt.colors && id[0] === 'p' ? '*' : '');
+async function photograph(pause) {
   const s = new THREE.Scene(), c = new THREE.PerspectiveCamera(20, .8, .1, 20), hold = new THREE.Group();
   s.add(new THREE.HemisphereLight('#fff', '#e6cdb4', .9), hold);
   const l = new THREE.DirectionalLight('#fff6e8', 1.75); l.position.set(-5, 9, 6); s.add(l);
-  c.position.set(0, 2.5, 4.1); c.lookAt(0, .6, 0); renderer.setPixelRatio(1); renderer.setSize(112, 140); scene.updateMatrixWorld();
+  c.position.set(0, 2.5, 4.1); c.lookAt(0, .6, 0); if (in3d) { renderer.setPixelRatio(1); renderer.setSize(112, 140); } scene.updateMatrixWorld();
   for (const white of [true, false]) for (let f = 0; f < 8; f++) for (const t of ['rnbqkbnr'[f], 'p']) {
-    if (t === 'k') continue;
-    const p = makePiece(t, white, f); hold.clear(); hold.add(p); renderer.render(s, c); shots[p.name] = renderer.domElement.toDataURL();
-    await new Promise(r => setTimeout(r)); // one at a time; all at once is too much for some phones
+    const id = t + (white ? 'w' : 'b') + f; if (t === 'k' || shots[shotKey(id)]) continue;
+    if (!in3d) { shots[shotKey(id)] = renderer.shot(id); continue; }
+    hold.clear(); hold.add(makePiece(t, white, f, opt.colors)); renderer.render(s, c); shots[shotKey(id)] = renderer.domElement.toDataURL();
+    if (pause) await new Promise(r => setTimeout(r)); // one at a time; all at once is too much for some phones
   }
 }
+if (!in3d) renderer.two = opt.colors;
+await photograph(true);
 view.append(renderer.domElement);
 
 /* ---------- Pieces on the board ---------- */
@@ -97,7 +99,7 @@ let pieces = {}; // square -> group
 // A promoted piece keeps its file's look where one exists, otherwise the nearest matching model
 const model = { n: f => f < 4 ? 1 : 6, b: f => f < 4 ? 2 : 5, r: f => f < 4 ? 0 : 7, q: () => 3, k: () => 4, p: f => f };
 function spawn(p, file, s) {
-  const t = KIND[Math.abs(p)], g = model3d(t, p > 0, model[t](file)), hit = new THREE.Mesh(proxies[t], proxyMat);
+  const t = KIND[Math.abs(p)], g = model3d(t, p > 0, model[t](file), opt.colors), hit = new THREE.Mesh(proxies[t], proxyMat);
   hit.name = 'hit'; g.add(hit); g.userData = { t, white: p > 0, file: model[t](file), s }; g.scale.setScalar(SCALE); g.rotation.y = flipped ? Math.PI : 0;
   g.position.copy(at(s)); scene.add(g); pieces[s] = g; return g;
 }
@@ -191,6 +193,8 @@ function crumbs(pos, colors) {
 }
 const crumbMats = {}, crumbMat = c => crumbMats[c] ??= paintMaterial({ color: c, still: true });
 const CRUMBS = ['#a8704f #6b3623', '#f5788c #e8303f', '#8288e6 #4a5fb8', '#efb667 #8a4a28', '#a9c463 #7d9130', '#ffd23f #fff6d8', '#ff9d57 #ffbf2e', '#cc8fe2 #8a6ad0'];
+const BALLS = ['#8a5236', '#e8303f', '#4a5fb8', '#e9a548', '#86ab3a', '#ffd23f', '#ffbf2e', '#8a6ad0']; // topping colour by file
+const crumbsOf = ({ white, file }) => opt.colors ? [...(white ? ['#fffaf0', '#f2d6a2'] : ['#653020', '#40190f']), BALLS[file]] : [...CRUMBS[file].split(' '), white ? '#fff0d2' : '#40190f'];
 
 /* ---------- Sound ---------- */
 setAudio(opt);
@@ -233,7 +237,7 @@ async function play(m, dropped) {
   if (mine !== epoch) return;
   g.rotation.z = 0; puff(to, victim ? 9 : 5, victim ? .62 : .46);
   if (victim) {
-    eaten.push(victim.name.slice(0, 3)); crumbs(at(cs), (CRUMBS[victim.userData.file]).split(' ').concat(victim.userData.white ? '#fff0d2' : '#40190f'));
+    eaten.push(victim.name.slice(0, 3)); crumbs(at(cs), crumbsOf(victim.userData));
     tween(190, t => victim.scale.set(SCALE * (1 + t * .25), SCALE * (1 - t) + .001, SCALE * (1 + t * .25))).then(() => scene.remove(victim));
   }
   if (m.promo) { scene.remove(g); const q = spawn(m.promo * -game.turn, m.to & 7, m.to); tween(320, t => q.scale.setScalar(SCALE * (.2 + .8 * t + .25 * Math.sin(Math.PI * t)))); }
@@ -270,7 +274,7 @@ function panel() {
   let sum = 0; for (const id of eaten) sum += (id[1] === 'b' ? 1 : -1) * (WORTH[id[0]] || 0);
   for (const [el, prey, name, lead] of [['eatenw', 'b', 'White', sum], ['eatenb', 'w', 'Black', -sum]]) {
     const ids = eaten.filter(i => i[1] === prey).sort((a, b) => WORTH[b[0]] - WORTH[a[0]]);
-    $(el).innerHTML = `<span>${ids.length ? `${name} has eaten` : `${name} has eaten nothing yet`}</span>` + ids.map(i => `<img src="${shots[i]}" alt="${NAME[i[0]]}">`).join('') + (lead > 0 ? `<b>+${lead}</b>` : '');
+    $(el).innerHTML = `<span>${ids.length ? `${name} has eaten` : `${name} has eaten nothing yet`}</span>` + ids.map(i => `<img src="${shots[shotKey(i)]}" alt="${NAME[i[0]]}">`).join('') + (lead > 0 ? `<b>+${lead}</b>` : '');
   }
   const rows = []; for (let i = 0; i < sans.length; i += 2) rows.push(`<li><i>${i / 2 + 1}.</i>${[i, i + 1].map(k => `<span class="${k === sans.length - 1 ? 'now' : ''}">${sans[k] || ''}</span>`).join('')}</li>`);
   $('moves').innerHTML = rows.join('') || '<p>Tap a piece to see where it can go, or drag it there. Drag the table to look around.</p>';
@@ -280,6 +284,7 @@ function panel() {
   $('mode-' + opt.mode).checked = true; $('level-' + opt.level).checked = true;
   for (const k of ['sound', 'music']) { $(k).textContent = `${k === 'sound' ? 'Sound' : 'Music'} ${opt[k] ? 'on' : 'off'}`; $(k).setAttribute('aria-pressed', opt[k]); }
   $('music').hidden = !tuned;
+  const c = $('colors'); if (c) { c.textContent = `Optional colors ${opt.colors ? 'on' : 'off'}`; c.setAttribute('aria-pressed', opt.colors); } document.body.classList.toggle('two', opt.colors);
 }
 function rebuild() { epoch++; busy = false; tweens = []; $('promo').hidden = true; controls.enabled = true; drag = null; layOut(); select(-1); panel(); save(); }
 function rewind(n) { const keep = list.slice(0, Math.max(0, list.length - n)); game = new Chess(); list = []; sans = []; for (const q of keep) { const m = find(q); sans.push(game.san(m)); game.make(m); list.push(q); } }
@@ -300,6 +305,10 @@ $('full').onclick = () => {
 };
 document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement) fill(false); }); // Escape or the back gesture
 for (const k of ['sound', 'music']) $(k).onclick = () => { opt[k] = !opt[k]; setAudio(opt); panel(); save(); };
+if ($('colors')) $('colors').onclick = () => {
+  sound('button'); opt.colors = !opt.colors; if (!in3d) renderer.two = opt.colors;
+  photograph(); size = ''; resize(true); rebuild(); next(); // same game, other pawns
+};
 for (const r of document.querySelectorAll('input[name=mode]')) r.onchange = () => { opt.mode = r.value; rebuild(); if (opt.mode !== '2') turn(opt.mode === 'b'); next(); };
 for (const r of document.querySelectorAll('input[name=level]')) r.onchange = () => { opt.level = r.value; save(); };
 
@@ -331,9 +340,9 @@ function turn(to) {
   swing();
 }
 let size = '';
-function resize() {
+function resize(stay) {
   const w = view.clientWidth, h = view.clientHeight; if (!w || !h || size === w + 'x' + h) return; size = w + 'x' + h;
-  renderer.setPixelRatio(Math.min(devicePixelRatio || 1, light ? Math.min(1.5, Math.sqrt(1e6 / (w * h))) : 2)); renderer.setSize(w, h); camera.aspect = w / h; camera.updateProjectionMatrix(); swing(0);
+  renderer.setPixelRatio(Math.min(devicePixelRatio || 1, light ? Math.min(1.5, Math.sqrt(1e6 / (w * h))) : 2)); renderer.setSize(w, h); camera.aspect = w / h; camera.updateProjectionMatrix(); if (stay !== true) swing(0);
 }
 
 /* ---------- Pointer and keyboard ---------- */
@@ -356,7 +365,7 @@ const ready = () => !busy && human() && !game.result() && $('promo').hidden;
 async function go(s, dropped) {
   const ms = targets.filter(m => m.to === s); if (!ms.length) return false;
   if (ms.length === 1) { play(ms[0], dropped); return true; }
-  const box = $('promo'), mine = epoch; box.querySelector('section').innerHTML = [5, 4, 3, 2].map(t => { const k = KIND[t]; return `<button data-t="${t}" id="promo-${k}"><img src="${shots[idOf(t * game.turn, s & 7)]}" alt="">${NAME[k][0].toUpperCase() + NAME[k].slice(1)}</button>`; }).join('');
+  const box = $('promo'), mine = epoch; box.querySelector('section').innerHTML = [5, 4, 3, 2].map(t => { const k = KIND[t]; return `<button data-t="${t}" id="promo-${k}"><img src="${shots[shotKey(idOf(t * game.turn, s & 7))]}" alt="">${NAME[k][0].toUpperCase() + NAME[k].slice(1)}</button>`; }).join('');
   box.hidden = false; $('promo-q').focus();
   // The tap that moved the pawn ends as a click on this box, so only a press that began here counts (detail is 0 from the keyboard)
   const pick = await new Promise(done => { let fresh = false; box.onpointerdown = () => { fresh = true; }; box.onclick = e => { if (!fresh && e.detail) return; const b = e.target.closest('button'); if (b) done(+b.dataset.t); else if (e.target === box) done(0); }; box.onkeydown = e => { if (e.key === 'Escape') done(0); }; });

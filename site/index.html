@@ -36,6 +36,7 @@ aside>*{flex-shrink:0}
 .tray{display:flex;flex-wrap:wrap;align-items:center;min-height:40px;font-size:14px;gap:0 2px}
 .tray span{width:100%}
 .tray img{width:31px;height:39px;margin-right:-5px}
+.two .tray img{filter:drop-shadow(0 0 1px #ffe6bb) drop-shadow(0 0 1px #ffe6bb)}
 .tray b{margin-left:10px}
 fieldset{border:0;padding:0;margin:0}
 legend{padding:0 0 5px;font-size:14px}
@@ -45,7 +46,7 @@ legend{padding:0 0 5px;font-size:14px}
 .seg span{display:grid;place-items:center;min-height:40px;border-radius:10px;font-weight:600;font-size:15px;padding:0 4px;text-align:center}
 .seg input:checked+span{background:var(--cream);color:var(--deep)}
 .seg input:focus-visible+span{outline:3px solid var(--pink);outline-offset:1px}
-#better{grid-column:1/-1}
+#better,#colors{grid-column:1/-1}
 .row{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 button{font:600 15px/1.2 Figtree,system-ui,sans-serif;min-height:44px;border:0;border-radius:12px;background:#713927;color:var(--cream);cursor:pointer;padding:8px 10px}
 button:hover{background:#84462f}
@@ -125,7 +126,7 @@ button.main:hover{background:#ffb1c0}
       <label><input type="radio" name="level" id="level-medium" value="medium"><span>Medium</span></label>
       <label><input type="radio" name="level" id="level-hard" value="hard"><span>Hard</span></label></div></fieldset>
     <ol id="moves" aria-label="Moves"></ol>
-    <div class="row"><button id="better" hidden></button></div>
+    <div class="row"><button id="colors" aria-pressed="false">Optional colors off</button><button id="better" hidden></button></div>
     <div class="row"><button id="sound" aria-pressed="true">Sound on</button><button id="music" aria-pressed="true" hidden>Music on</button></div>
   </aside>
 </div>

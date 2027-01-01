@@ -252,6 +252,17 @@ const FLAVOURS = [
   ['#a8704f', '#6b3623', '#4a2013', '#8d5638'], ['#f5788c', '#f8899a', '#d84a66', '#f79aaa'], ['#8288e6', '#8c93ee', '#5a5fc4', '#a49ae8'], ['#efb667', '#ffefd0', '#c98f4e', '#d9a04f'],
   ['#a9c463', '#b3cd70', '#7f9f36', '#a8b83e'], ['#ffd23f', '#ffdc52', '#e0a81c', '#f0b84a'], ['#ff9d57', '#ffab68', '#e57b30', '#ffb25e'], ['#cc8fe2', '#d39cea', '#a266c0', '#b79af0'],
 ];
+// Optional colours: the macaron and the piping show the side, white or dark chocolate; the ball, its topping and the filling show the file
+const BODY = {
+  white: { shell: '#fff2dd', rope: '#fff3dc', pearl: '#fffdf6' },
+  brown: { shell: '#653020', rope: '#87492f', pearl: '#b87655' },
+};
+// ball, freckle and filling colours by file, a to h. The filling matches the ball, except where that would not
+// show: milk chocolate for the chocolate pawn, and the caramel of the biscuit for the cream-coloured ball
+const TWO_TONE = [
+  ['#6b3623', '#4a2013', '#a9694a'], ['#f8899a', '#d84a66', '#f8899a'], ['#8c93ee', '#5a5fc4', '#8c93ee'], ['#ffefd0', '#c98f4e', '#e9a548'],
+  ['#b3cd70', '#7f9f36', '#b3cd70'], ['#ffdc52', '#e0a81c', '#ffdc52'], ['#ffab68', '#e57b30', '#ffab68'], ['#d39cea', '#a266c0', '#d39cea'],
+];
 const TOP = .872; // top of the truffle
 
 const TOPPINGS = [
@@ -324,19 +335,21 @@ const TOPPINGS = [
   },
 ];
 
-function pawn(white, f) {
-  const p = new Parts(), [shell, truffle, freckle, pearl] = FLAVOURS[f], fill = white ? C.cream : C.dark;
+function pawn(white, f, two) {
+  const p = new Parts(), side = white ? BODY.white : BODY.brown, [truffle, freckle, filling] = two ? TWO_TONE[f] : FLAVOURS[f].slice(1);
+  const { shell, rope: cream, pearl } = two ? side : { shell: FLAVOURS[f][0], rope: white ? C.cream : '#8a4d33', pearl: white ? FLAVOURS[f][3] : '#b87655' };
   const foot = y => surf((u, v) => {
     const a = u * TAU, b = v * TAU, w = 1 + .34 * sin(a * 23) * sin(a * 9 + 1) + .22 * sin(a * 37 + 2 * b);
     return [cos(a) * (.352 + .028 * w * cos(b)), y + .024 * w * sin(b), sin(a) * (.352 + .028 * w * cos(b))];
   }, 92, 5, { wrapV: true });
   p.add(turn([[0, 0], [.22, 0], [.29, .008], [.345, .036], [.375, .078], [.382, .115], [.365, .14], [0, .142]]), shell);
   p.add(foot(.146), shell, { line: false });
-  p.add(slab(.362, .145, .25, { edge: .045 }), fill, { gloss: !white });
+  if (two) p.add(slab(.392, .142, .252, { edge: .045 }), filling, { gloss: true }); // plump enough to see from above
+  else p.add(slab(.362, .145, .25, { edge: .045 }), white ? C.cream : C.dark, { gloss: !white });
   p.add(foot(.248), shell, { line: false });
   p.add(turn([[0, .25], [.365, .252], [.384, .275], [.382, .32], [.362, .37], [.315, .415], [.24, .442], [.12, .452], [0, .454]]), shell);
-  p.add(rope(.168, .098, .488, { twist: 7 }), white ? C.cream : '#8a4d33', { gloss: !white });
-  pearls(p, white ? pearl : '#b87655', 7, .225, .55, .021);
+  p.add(rope(.168, .098, .488, { twist: 7 }), cream, { gloss: !white });
+  pearls(p, pearl, 7, .225, .55, .021);
   p.add(ball(.215, 0, .665, 0, 28), truffle, { gloss: true });
   if (f) dots(p, freckle, 46, 20 + f, .0062, onBall(.215, .665, -.5, .9));
   else for (let i = -3; i < 4; i++) { const d = i * .054, r = sqrt(.215 * .215 - d * d); p.add(place(new THREE.TorusGeometry(r, .0085, 6, 40).translate(0, 0, d), { r: [1.15, .5, 0], t: [0, .665, 0] }), '#d09a74', { line: false }); }
@@ -586,11 +599,11 @@ function cookieHorse(p) {
 export const HEIGHT = { p: 1, r: 1.03, n: 1.16, b: 1.25, q: 1.31, k: 1.39 };
 const MAKE = { p: pawn, r: rook, n: knight, b: bishop, q: queen, k: king };
 const cache = {};
-// type: p n b r q k; file 0-7 picks the flavour
-export function makePiece(type, white, file) {
-  const id = type + (white ? 'w' : 'b') + file;
-  cache[id] ??= MAKE[type](white, file).bake(undefined, id.charCodeAt(0) + id.charCodeAt(2) * 3.1);
-  const g = cache[id].clone(); g.name = id;
+// type: p n b r q k; file 0-7 picks the flavour; two gives the pawns their optional colours
+export function makePiece(type, white, file, two = false) {
+  const id = type + (white ? 'w' : 'b') + file, key = id + (two && type === 'p' ? '*' : '');
+  cache[key] ??= MAKE[type](white, file, two).bake(undefined, id.charCodeAt(0) + id.charCodeAt(2) * 3.1);
+  const g = cache[key].clone(); g.name = id;
   return g;
 }
 
