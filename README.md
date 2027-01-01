@@ -1,0 +1,31 @@
+![CakeMate](site/logo.webp)
+
+A 3D chess game where every piece is a dessert. Play the computer (easy, medium or hard) or a friend on the same screen.
+
+**Play: https://magnustjerneld.github.io/CakeMate/**
+
+## How it is built
+
+Plain HTML, CSS and JavaScript with no build step. [Three.js](https://threejs.org) 0.170.0 loads from jsDelivr.
+
+| File | What it does |
+|---|---|
+| `site/chess.js` | Rules and computer opponent. Also runs as a Web Worker. |
+| `site/models.js` | The 3D models and the hand-painted shading, all made in code. |
+| `site/game.js` | Scene, animation, input and the side panel. |
+| `site/audio.js` | Music and effects. Missing files are skipped. |
+| `site/audio/` | Sound files. [AUDIO.md](AUDIO.md) lists what to make. |
+
+## Run it locally
+
+```bash
+python3 -m http.server -d site 8000
+```
+
+Then open http://localhost:8000. The rules have tests:
+
+```bash
+node --test
+```
+
+Every push to `main` runs the tests and deploys `site/` to GitHub Pages.
