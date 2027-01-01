@@ -247,13 +247,17 @@ function pearls(parts, color, n, R, y, r = .028, turnBy = .35) {
 /* ---------- Pawns: macarons with a truffle and a topping ---------- */
 
 const GREEN = '#6fae3a';
-// The macaron and the piping show the side, white or dark chocolate; the ball and its topping show the file
+// The macaron and the piping show the side, white or dark chocolate; the ball, its topping and the filling show the file
 const BODY = {
-  white: { shell: '#fff2dd', fill: '#e9c68c', rope: '#fff3dc', pearl: '#fffdf6' },
-  brown: { shell: '#653020', fill: '#bd7c5c', rope: '#87492f', pearl: '#b87655' },
+  white: { shell: '#fff2dd', rope: '#fff3dc', pearl: '#fffdf6' },
+  brown: { shell: '#653020', rope: '#87492f', pearl: '#b87655' },
 };
-// ball and freckle colours by file, a to h
-const FLAVOURS = [['#6b3623', '#4a2013'], ['#f8899a', '#d84a66'], ['#8c93ee', '#5a5fc4'], ['#ffefd0', '#c98f4e'], ['#b3cd70', '#7f9f36'], ['#ffdc52', '#e0a81c'], ['#ffab68', '#e57b30'], ['#d39cea', '#a266c0']];
+// ball, freckle and filling colours by file, a to h. The filling matches the ball, except where that would not
+// show: milk chocolate for the chocolate pawn, and the caramel of the biscuit for the cream-coloured ball
+const FLAVOURS = [
+  ['#6b3623', '#4a2013', '#a9694a'], ['#f8899a', '#d84a66', '#f8899a'], ['#8c93ee', '#5a5fc4', '#8c93ee'], ['#ffefd0', '#c98f4e', '#e9a548'],
+  ['#b3cd70', '#7f9f36', '#b3cd70'], ['#ffdc52', '#e0a81c', '#ffdc52'], ['#ffab68', '#e57b30', '#ffab68'], ['#d39cea', '#a266c0', '#d39cea'],
+];
 const TOP = .872; // top of the truffle
 
 const TOPPINGS = [
@@ -327,14 +331,14 @@ const TOPPINGS = [
 ];
 
 function pawn(white, f) {
-  const p = new Parts(), { shell, fill, rope: cream, pearl } = white ? BODY.white : BODY.brown, [truffle, freckle] = FLAVOURS[f];
+  const p = new Parts(), { shell, rope: cream, pearl } = white ? BODY.white : BODY.brown, [truffle, freckle, fill] = FLAVOURS[f];
   const foot = y => surf((u, v) => {
     const a = u * TAU, b = v * TAU, w = 1 + .34 * sin(a * 23) * sin(a * 9 + 1) + .22 * sin(a * 37 + 2 * b);
     return [cos(a) * (.352 + .028 * w * cos(b)), y + .024 * w * sin(b), sin(a) * (.352 + .028 * w * cos(b))];
   }, 92, 5, { wrapV: true });
   p.add(turn([[0, 0], [.22, 0], [.29, .008], [.345, .036], [.375, .078], [.382, .115], [.365, .14], [0, .142]]), shell);
   p.add(foot(.146), shell, { line: false });
-  p.add(slab(.362, .145, .25, { edge: .045 }), fill, { gloss: !white });
+  p.add(slab(.392, .142, .252, { edge: .045 }), fill, { gloss: true }); // plump enough to see from above
   p.add(foot(.248), shell, { line: false });
   p.add(turn([[0, .25], [.365, .252], [.384, .275], [.382, .32], [.362, .37], [.315, .415], [.24, .442], [.12, .452], [0, .454]]), shell);
   p.add(rope(.168, .098, .488, { twist: 7 }), cream, { gloss: !white });
