@@ -8,7 +8,7 @@ It can be installed as an app (the install icon in Chrome or Edge, or Share → 
 
 ## How it is built
 
-Plain HTML, CSS and JavaScript with no build step. [Three.js](https://threejs.org) 0.170.0 loads from jsDelivr.
+Plain HTML, CSS and JavaScript with no build step. [Three.js](https://threejs.org) 0.170.0 and the Figtree font are included in `site/lib/`, so the game needs no other server.
 
 | File | What it does |
 |---|---|

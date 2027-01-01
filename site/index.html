@@ -9,8 +9,8 @@
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#4f2418">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<link rel="stylesheet" crossorigin href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;700&family=Gluten:wght@600&display=swap">
 <style>
+@font-face{font-family:Figtree;src:url(lib/figtree/figtree.woff2) format("woff2");font-weight:300 900;font-display:swap}
 :root{color-scheme:light;--mint:#cdeed6;--choc:#4f2418;--deep:#381509;--cream:#ffefd0;--pink:#ff9aae}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%}
@@ -22,6 +22,7 @@ body{margin:0;background:var(--mint);color:var(--cream);font:16px/1.45 Figtree,s
 #view{position:absolute;inset:0;outline:none;touch-action:none;cursor:default}
 #view canvas{display:block}
 #view:focus-visible{box-shadow:inset 0 0 0 4px var(--choc)}
+#wait small{display:block;margin-top:8px;font-weight:400;overflow-wrap:anywhere}
 #wait{position:absolute;inset:0;display:grid;place-content:center;color:var(--choc);font-weight:600;text-align:center;padding:16px}
 aside{position:relative;background:var(--choc);padding:26px 24px 20px 38px;display:flex;flex-direction:column;gap:16px;overflow:auto}
 /* piped cream edge between the table and the panel */
@@ -93,7 +94,7 @@ button.main:hover{background:#ffb1c0}
 .full .acts button{padding:6px 12px}
 @media(max-width:560px){.full .acts{width:100%;gap:6px}.full .acts button{flex:1 1 auto;padding:4px 6px;font-size:14px}}
 </style>
-<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+<script type="importmap">{"imports":{"three":"./lib/three/three.module.min.js","three/addons/":"./lib/three/addons/"}}</script>
 </head>
 <body>
 <div id="app">
@@ -127,8 +128,27 @@ button.main:hover{background:#ffb1c0}
   </aside>
 </div>
 <div class="sr" id="say" aria-live="polite"></div>
+<script>
+// If the game does not start: a phone can hold a mix of old and new files, so fetch them all again and reload, once.
+// If that does not help, say what actually went wrong.
+(() => {
+  const wait = document.getElementById('wait'), FILES = ['./', 'chess.js', 'game.js', 'models.js', 'audio.js', 'lib/three/three.module.min.js', 'lib/three/addons/controls/OrbitControls.js', 'lib/three/addons/utils/BufferGeometryUtils.js', 'lib/three/addons/geometries/RoundedBoxGeometry.js'];
+  let failed = false, store = null; try { store = sessionStorage; } catch {}
+  const tell = why => { wait.textContent = 'The game could not start. Check the connection and reload the page.'; const s = document.createElement('small'); s.textContent = why; wait.append(s); };
+  async function fail(why) {
+    if (wait.hidden || failed) return; failed = true;
+    if (/WebGL/i.test(why)) { wait.textContent = 'This browser will not open a 3D view. Close other tabs, or restart the browser, and try again.'; return; }
+    if (!store || store.getItem('cakemate-repair')) return tell(why);
+    store.setItem('cakemate-repair', '1'); wait.textContent = 'Fetching fresh ingredients…';
+    const got = await Promise.race([Promise.all(FILES.map(f => fetch(f, { cache: 'reload' }).then(r => r.ok && r.arrayBuffer()))).then(a => a.every(Boolean), () => false), new Promise(r => setTimeout(r, 20000, false))]);
+    got ? location.reload() : tell(why);
+  }
+  addEventListener('error', e => { const t = e.target; if (e.message) fail(e.message); else if (t && t.tagName === 'SCRIPT') fail('Could not load ' + t.src); }, true);
+  addEventListener('unhandledrejection', e => fail(String(e.reason && e.reason.message || e.reason)));
+  setTimeout(() => fail('Loading took more than 30 seconds.'), 30000);
+})();
+</script>
 <script src="chess.js"></script>
-<script>addEventListener('error',e=>{const w=document.getElementById('wait');if(w&&!w.hidden)w.textContent='The 3D view could not start. Reload the page, or try a browser with WebGL turned on.'},true)</script>
 <script type="module" src="game.js"></script>
 <script>if('serviceWorker'in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}))</script>
 </body>

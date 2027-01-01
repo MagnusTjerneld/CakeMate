@@ -1,14 +1,12 @@
-// Makes the game work offline. Our own files come from the network when it answers, so a new version shows at once;
-// the saved copy steps in when it does not. Files with a version in their address never change, so those are kept.
-const CACHE = 'cakemate-1', PATIENCE = 4000;
-const OWN = ['./', 'chess.js', 'game.js', 'models.js', 'audio.js', 'logo.webp', 'icon.png', 'icon-192.png', 'manifest.webmanifest'];
-const THREE = 'https://cdn.jsdelivr.net/npm/three@0.170.0/';
-const LIBRARY = ['build/three.module.min.js', 'examples/jsm/controls/OrbitControls.js', 'examples/jsm/utils/BufferGeometryUtils.js', 'examples/jsm/geometries/RoundedBoxGeometry.js'].map(f => THREE + f);
-const KEEP = ['https://cdn.jsdelivr.net/', 'https://fonts.googleapis.com/', 'https://fonts.gstatic.com/'];
+// Makes the game work offline. Files come from the network when it answers, so a new version shows at once;
+// the saved copy steps in when it does not.
+const CACHE = 'cakemate-2', PATIENCE = 4000;
+const FILES = ['./', 'chess.js', 'game.js', 'models.js', 'audio.js', 'logo.webp', 'icon.png', 'icon-192.png', 'manifest.webmanifest', 'lib/figtree/figtree.woff2',
+  'lib/three/three.module.min.js', 'lib/three/addons/controls/OrbitControls.js', 'lib/three/addons/utils/BufferGeometryUtils.js', 'lib/three/addons/geometries/RoundedBoxGeometry.js'];
 
 self.addEventListener('install', e => e.waitUntil((async () => {
   const c = await caches.open(CACHE);
-  await c.addAll([...OWN.map(u => new Request(u, { cache: 'no-cache' })), ...LIBRARY]);
+  await c.addAll(FILES.map(u => new Request(u, { cache: 'reload' })));
   await self.skipWaiting();
 })()));
 self.addEventListener('activate', e => e.waitUntil((async () => {
@@ -29,15 +27,8 @@ async function own(e, url) {
   let timer; const late = new Promise(r => { timer = setTimeout(() => { slow = Date.now() + 3e4; r(saved); }, PATIENCE); });
   return Promise.race([net.then(r => r.status >= 500 ? saved : r, () => saved), late]).finally(() => clearTimeout(timer));
 }
-async function kept(e) {
-  const saved = await caches.match(e.request); if (saved) return saved;
-  const r = await fetch(e.request);
-  if (r.ok) { const copy = r.clone(); e.waitUntil(caches.open(CACHE).then(c => c.put(e.request, copy)).catch(() => {})); }
-  return r;
-}
 self.addEventListener('fetch', e => {
   const { request } = e, url = new URL(request.url); url.search = url.hash = '';
-  if (request.method !== 'GET') return;
-  if (request.url.startsWith(self.registration.scope)) e.respondWith(own(e, url.href));
-  else if (KEEP.some(k => request.url.startsWith(k))) e.respondWith(kept(e));
+  if (request.method !== 'GET' || !url.href.startsWith(self.registration.scope)) return;
+  e.respondWith(request.cache === 'reload' ? fresh(url.href, e) : own(e, url.href)); // the repair step in index.html asks for 'reload'
 });

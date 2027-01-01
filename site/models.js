@@ -639,7 +639,7 @@ export function makeBoard() {
         x.beginPath(); x.moveTo(X + (x0 + (x1 - x0) * t) * S, Y + (y0 + (y1 - y0) * t) * S); x.lineTo(X + (x0 + (x1 - x0) * u) * S, Y + (y0 + (y1 - y0) * u) * S); x.stroke();
       }
       x.restore();
-      x.fillStyle = light ? '#94512f' : '#ffe0ad'; x.font = '600 46px Gluten, sans-serif';
+      x.fillStyle = light ? '#94512f' : '#ffe0ad'; x.font = '600 46px Figtree, sans-serif';
       const write = (t, px, py) => { x.save(); x.translate(px, py); if (flipped) x.rotate(PI); x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(t, 0, 0); x.restore(); };
       if (r === (flipped ? 7 : 0)) write('abcdefgh'[f], flipped ? X + 26 : X + S - 26, flipped ? Y + 28 : Y + S - 28);
       if (f === (flipped ? 7 : 0)) write(r + 1, flipped ? X + S - 24 : X + 24, flipped ? Y + S - 28 : Y + 28);

@@ -28,7 +28,8 @@ key.position.set(-5, 9, 4); key.castShadow = true; key.shadow.mapSize.set(2048, 
 Object.assign(key.shadow.camera, { left: -6.5, right: 6.5, top: 6.5, bottom: -6.5, near: 1, far: 22 });
 rig.add(key, key.target); scene.add(rig);
 
-await document.fonts?.load('600 38px Figtree').catch(() => {});
+// The board letters want the font, but the game never waits long for it
+await Promise.race([document.fonts?.load('600 46px Figtree').catch(() => {}), new Promise(r => setTimeout(r, 1000))]);
 await new Promise(r => setTimeout(r, 30)); // let the waiting text show before the models are built
 const board = makeBoard(); scene.add(board.group);
 const table = new THREE.Mesh(new THREE.PlaneGeometry(40, 40).rotateX(-Math.PI / 2), new THREE.ShadowMaterial({ color: '#1f5a3a', opacity: .28 }));
@@ -366,6 +367,6 @@ view.addEventListener('keydown', e => {
 /* ---------- Start ---------- */
 if (flipped) board.paint(true);
 layOut(); panel(); drawMarks(); const sizer = new ResizeObserver(resize); sizer.observe(view); resize();
-$('wait').hidden = true; next();
+$('wait').hidden = true; try { sessionStorage.removeItem('cakemate-repair'); } catch {} next();
 // For automated checks: where a square is on screen, and the current position
 window.chessView = { xy: (n, y = 0) => { const p = at(sqFrom(n)).setY(y).project(camera), b = canvas.getBoundingClientRect(); return [b.left + (p.x + 1) / 2 * b.width, b.top + (1 - p.y) / 2 * b.height]; }, get sans() { return sans; }, get busy() { return busy; }, get tweens() { return tweens.length; }, info: renderer.info };
