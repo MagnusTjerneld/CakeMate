@@ -1,7 +1,7 @@
 // The game on screen: scene, input, animation, panel. Rules come from chess.js, shapes from models.js.
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { makePiece, makeBoard, paintMaterial, ink, HEIGHT } from './models.js';
+import { makePiece, makeBoard, paintMaterial, HEIGHT } from './models.js';
 import { startAudio, setAudio, sound } from './audio.js';
 
 const $ = id => document.getElementById(id), view = $('view'), KIND = ' pnbrqk', NAME = { p: 'pawn', n: 'knight', b: 'bishop', r: 'rook', q: 'queen', k: 'king' };
@@ -105,11 +105,11 @@ function select(s) { if (pieces[sel]) pieces[sel].scale.setScalar(SCALE); sel = 
 
 /* ---------- Animation: draws only while something moves ---------- */
 let tweens = [], frameId = 0, last = 0, restage = true, slow = 0, beat = 0;
-// Redraw the ink seven times a second, like cels shot on twos; the picked-up piece bounces in the same rhythm
+// Only the picked-up piece moves while it waits: a small bounce, seven steps a second
 setInterval(() => {
   if (calm.matches || document.hidden || !$('wait').hidden) return;
-  ink.boil.value = ++beat % 4;
-  const g = pieces[sel]; if (g && !busy && !drag?.on) { const k = Math.sin(beat * 1.05) * .045; g.scale.set(SCALE * (1 - k * .6), SCALE * (1 + k), SCALE * (1 - k * .6)); restage = true; }
+  const g = pieces[sel]; if (!g || busy || drag?.on) return;
+  const k = Math.sin(++beat * 1.05) * .045; g.scale.set(SCALE * (1 - k * .6), SCALE * (1 + k), SCALE * (1 - k * .6)); restage = true;
   wake();
 }, 140);
 function wake() { frameId ||= requestAnimationFrame(tick); } // never more than one frame waiting

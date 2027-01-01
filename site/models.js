@@ -14,24 +14,23 @@ const C = {
    Light is mixed the way a background painter would: a warm, more saturated shadow colour instead of grey,
    a glow where light turns to shade, brush streaks, pigment gathering at the edges, and highlights laid on
    as soft dabs. Contours are coloured ink, heavier underneath and thinning out on the lit side. */
-export const ink = { boil: { value: 0 } }; // stepped a few times a second, so lines shift like redrawn frames
 const NOISE = `
 float hash3(vec3 p){ p = fract(p * .3183099 + .1); p *= 17.; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
 float noise3(vec3 x){ vec3 i = floor(x), f = fract(x); f = f * f * (3. - 2. * f);
   return mix(mix(mix(hash3(i), hash3(i + vec3(1,0,0)), f.x), mix(hash3(i + vec3(0,1,0)), hash3(i + vec3(1,1,0)), f.x), f.y),
              mix(mix(hash3(i + vec3(0,0,1)), hash3(i + vec3(1,0,1)), f.x), mix(hash3(i + vec3(0,1,1)), hash3(i + vec3(1,1,1)), f.x), f.y), f.z); }
 `;
+// A slightly unsteady hand: fixed per spot, so contours never flicker
 const WOBBLE = `
-  vec3 wob = vec3(noise3(position * 5. + boil * 7.3), noise3(position * 5. + 31. + boil * 5.1), noise3(position * 5. + 67. + boil * 3.7)) - .5;
+  vec3 wob = vec3(noise3(position * 5.), noise3(position * 5. + 31.), noise3(position * 5. + 67.)) - .5;
   transformed += wob * .0075;
 `;
 export function paintMaterial({ gloss = 0, map = null, strokes = 1, still = false, color = '#ffffff' } = {}) {
   const m = new THREE.MeshLambertMaterial({ vertexColors: !map && color === '#ffffff', map, color });
   m.customProgramCacheKey = () => `paint${gloss}${!!map}${strokes}${still}`;
   m.onBeforeCompile = sh => {
-    sh.uniforms.boil = ink.boil;
     sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>
-      attribute float ao; varying float vAo; varying vec3 vObj; uniform float boil; ${NOISE}`)
+      attribute float ao; varying float vAo; varying vec3 vObj; ${NOISE}`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>
       vObj = position; vAo = ${map || color !== '#ffffff' ? '1.' : 'ao'}; ${still ? '' : WOBBLE}`);
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
@@ -70,14 +69,13 @@ export function paintMaterial({ gloss = 0, map = null, strokes = 1, still = fals
 }
 const inkMaterial = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide });
 inkMaterial.onBeforeCompile = sh => {
-  sh.uniforms.boil = ink.boil;
   sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>
-    attribute vec3 out3; attribute float weight; uniform float boil; ${NOISE}`)
+    attribute vec3 out3; attribute float weight; ${NOISE}`)
     .replace('#include <begin_vertex>', `#include <begin_vertex> ${WOBBLE}
     vec3 wn = normalize(mat3(modelMatrix) * out3);
-    float press = smoothstep(.12, .8, noise3(position * 6. + 90. + boil * 2.3)); // pen pressure
+    float press = smoothstep(.12, .8, noise3(position * 6. + 90.)); // pen pressure
     float side = .85 - .5 * dot(wn, vec3(-.49, .8, .35)); // heavier underneath, lighter towards the lamp
-    transformed += out3 * weight * (.12 + press) * side;`);
+    transformed += out3 * weight * (.45 + .6 * press) * side;`);
 };
 const mats = { matte: paintMaterial(), gloss: paintMaterial({ gloss: 1 }), line: inkMaterial };
 
