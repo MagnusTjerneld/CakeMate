@@ -162,8 +162,13 @@ function surf(f, nu, nv, { wrapV = false } = {}) {
   return g;
 }
 
+// Phones that cannot draw the full models get the same shapes with fewer facets
+let detail = 1;
+export const simplify = () => { detail = .55; };
+const facets = n => max(6, Math.round(n * detail));
+
 // Turned shape from a profile of [radius, height], bottom to top
-const turn = (pts, seg = 36) => new THREE.LatheGeometry(pts.map(p => new THREE.Vector2(max(p[0], 1e-4), p[1])), seg);
+const turn = (pts, seg = 36) => new THREE.LatheGeometry(pts.map(p => new THREE.Vector2(max(p[0], 1e-4), p[1])), facets(seg));
 
 // Round slab with soft edges; r1 is the top radius when it tapers
 function slab(r0, y0, y1, { r1 = r0, edge = .02, seg = 36 } = {}) {
@@ -175,7 +180,7 @@ function slab(r0, y0, y1, { r1 = r0, edge = .02, seg = 36 } = {}) {
   return turn(pts, seg);
 }
 
-const ball = (r, x = 0, y = 0, z = 0, seg = 18) => new THREE.SphereGeometry(r, seg, Math.ceil(seg * .7)).translate(x, y, z);
+const ball = (r, x = 0, y = 0, z = 0, seg = 18) => new THREE.SphereGeometry(r, facets(seg), Math.ceil(facets(seg) * .7)).translate(x, y, z);
 const place = (g, { s = [1, 1, 1], r = [0, 0, 0], t = [0, 0, 0] }) =>
   g.applyMatrix4(new THREE.Matrix4().compose(new THREE.Vector3(...t), new THREE.Quaternion().setFromEuler(new THREE.Euler(...r)), new THREE.Vector3(...s)));
 
@@ -185,7 +190,7 @@ function rope(R, r, y, { lobes = 3, twist = 10, seg = 104, squash = .85 } = {}) 
     const a = u * TAU, b = v * TAU, rr = r * (.6 + .46 * abs(cos((b * lobes + a * twist) / 2)) ** .55);
     groove.push(abs(cos((b * lobes + a * twist) / 2)) ** .55);
     return [cos(a) * (R + rr * cos(b)), y + rr * sin(b) * squash, sin(a) * (R + rr * cos(b))];
-  }, seg, 13, { wrapV: true });
+  }, facets(seg), facets(13), { wrapV: true });
   g.userData.groove = groove; return g;
 }
 
@@ -197,7 +202,7 @@ function braid(points, radius, { lobes = 2, twist = 9, seg = 56, depth = 1.25, l
     const rr = radius(u) * end * (.9 + .14 * abs(sin(u * PI * locks))) * (.72 + .36 * sqrt(abs(cos((b * lobes + u * twist * PI) / 2))));
     groove.push(abs(cos((b * lobes + u * twist * PI) / 2)) ** .5);
     return [p.x - t.y * rr * cos(b), p.y + t.x * rr * cos(b), rr * sin(b) * depth];
-  }, 18, seg);
+  }, facets(18), facets(seg));
   g.userData.groove = groove; return g;
 }
 
@@ -213,7 +218,7 @@ function drip(r, y, color, parts, { n = 9, len = .1, seed = 1, skirt = .045 } = 
     const a = u * TAU, k = d(a), pts = [[0, 0], [r - .05, 0], [r - .012, -.006], [r + .01, -.026], [r + .016, -.03 - k * .4], [r + .02, -.022 - k * .8], [r + .016, -.03 - k], [r - .012, -.03 - k]];
     const p = pts[Math.round(v * 7)];
     return [cos(a) * p[0], y + p[1], sin(a) * p[0]];
-  }, 96, 7), color, { gloss: true });
+  }, facets(96), 7), color, { gloss: true });
 }
 
 // Little dots lying on a sphere or around a cylinder
@@ -534,7 +539,7 @@ function knight(white, f) {
   cake(p, white, C.pink, 20 + f);
   if (white && f === 6) { cookieHorse(p); return p; }
   const coat = white ? '#ffe7b8' : C.choc;
-  const body = sculpt(horse, [-.38, .36, -.2], [.28, 1.1, .2], .026);
+  const body = sculpt(horse, [-.38, .36, -.2], [.28, 1.1, .2], detail < 1 ? .036 : .026);
   p.add(body.clone(), coat, { gloss: !white });
   if (white) for (const [nx, ny, d, w] of [[-.1, 1, .475, .026], [.28, .96, .665, .024], [-.62, -.78, -.562, .021]]) {
     const len = hypot(nx, ny); // jam bands
@@ -607,7 +612,7 @@ export function makeBoard() {
   };
   const path = new THREE.Curve(); path.getPoint = at; path.getPointAt = at;
   path.getTangent = path.getTangentAt = t => at((t + .0002) % 1).sub(at((t + .9998) % 1)).normalize();
-  const piping = surf((v, u) => { const q = at(u % 1), t = path.getTangent(u % 1), b = v * TAU; return [q.x + t.z * .058 * cos(b), q.y + .05 * sin(b), q.z - t.x * .058 * cos(b)]; }, 10, waves * 7, { wrapV: true });
+  const piping = surf((v, u) => { const q = at(u % 1), t = path.getTangent(u % 1), b = v * TAU; return [q.x + t.z * .058 * cos(b), q.y + .05 * sin(b), q.z - t.x * .058 * cos(b)]; }, facets(10), waves * (detail < 1 ? 5 : 7), { wrapV: true });
   p.add(piping, '#ffe6bb', { gloss: true });
   g.add(p.bake(.02, 1, 0));
   g.traverse(o => { if (o.name !== 'outline') o.receiveShadow = true; });

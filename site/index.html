@@ -22,6 +22,7 @@ body{margin:0;background:var(--mint);color:var(--cream);font:16px/1.45 Figtree,s
 #view{position:absolute;inset:0;outline:none;touch-action:none;cursor:default}
 #view canvas{display:block}
 #view:focus-visible{box-shadow:inset 0 0 0 4px var(--choc)}
+#wait button{justify-self:center;margin:14px auto 0;padding:8px 20px}
 #wait small{display:block;margin-top:8px;font-weight:400;overflow-wrap:anywhere}
 #wait{position:absolute;inset:0;display:grid;place-content:center;color:var(--choc);font-weight:600;text-align:center;padding:16px}
 aside{position:relative;background:var(--choc);padding:26px 24px 20px 38px;display:flex;flex-direction:column;gap:16px;overflow:auto}
@@ -135,9 +136,16 @@ button.main:hover{background:#ffb1c0}
   const wait = document.getElementById('wait'), FILES = ['./', 'chess.js', 'game.js', 'models.js', 'audio.js', 'lib/three/three.module.min.js', 'lib/three/addons/controls/OrbitControls.js', 'lib/three/addons/utils/BufferGeometryUtils.js', 'lib/three/addons/geometries/RoundedBoxGeometry.js'];
   let failed = false, store = null; try { store = sessionStorage; } catch {}
   const tell = why => { wait.textContent = 'The game could not start. Check the connection and reload the page.'; const s = document.createElement('small'); s.textContent = why; wait.append(s); };
+  function no3d(why) {
+    wait.textContent = 'The browser has switched off 3D for this page. Close the browser and the app completely, then open the game again.';
+    const s = document.createElement('small'), b = document.createElement('button');
+    s.textContent = `${why.replace(/^.*No 3D view: /, '')} (${(navigator.userAgent.match(/Android [\d.]+|(EdgA?|Chrome|Firefox|SamsungBrowser|Version)\/\d+/g) || []).join(', ')})`;
+    b.textContent = 'Try again'; b.onclick = () => location.reload(); wait.append(s, b); wait.hidden = false;
+  }
+  addEventListener('no3d', e => no3d(e.detail));
   async function fail(why) {
     if (wait.hidden || failed) return; failed = true;
-    if (/WebGL/i.test(why)) { wait.textContent = 'This browser will not open a 3D view. Close other tabs, or restart the browser, and try again.'; return; }
+    if (why.includes('No 3D view')) return no3d(why);
     if (!store || store.getItem('cakemate-repair')) return tell(why);
     store.setItem('cakemate-repair', '1'); wait.textContent = 'Fetching fresh ingredients…';
     const got = await Promise.race([Promise.all(FILES.map(f => fetch(f, { cache: 'reload' }).then(r => r.ok && r.arrayBuffer()))).then(a => a.every(Boolean), () => false), new Promise(r => setTimeout(r, 20000, false))]);

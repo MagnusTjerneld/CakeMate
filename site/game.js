@@ -1,7 +1,7 @@
 // The game on screen: scene, input, animation, panel. Rules come from chess.js, shapes from models.js.
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { makePiece, makeBoard, paintMaterial, HEIGHT } from './models.js';
+import { makePiece, makeBoard, paintMaterial, simplify, HEIGHT } from './models.js';
 import { startAudio, setAudio, sound } from './audio.js';
 
 const $ = id => document.getElementById(id), view = $('view'), KIND = ' pnbrqk', NAME = { p: 'pawn', n: 'knight', b: 'bishop', r: 'rook', q: 'queen', k: 'king' };
@@ -19,8 +19,35 @@ function find(q) { return game.moves().find(m => m.from === q.from && m.to === q
 const human = () => opt.mode === '2' || (opt.mode === 'w') === (game.turn > 0);
 
 /* ---------- Scene ---------- */
-const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: false });
-renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap; renderer.shadowMap.autoUpdate = false;
+// Some phones crash on the full picture, and the browser then refuses the site a 3D view for a while. So the game notes
+// every start; if the last one failed or never finished, it draws a lighter picture (no shadows, fewer pixels, simpler shapes) for a week.
+const gpu = { get: k => { try { return +localStorage.getItem('cakemate-' + k) || 0; } catch { return 0; } }, set: (k, v) => { try { v ? localStorage.setItem('cakemate-' + k, v) : localStorage.removeItem('cakemate-' + k); } catch {} } };
+if (gpu.get('starting')) gpu.set('light', Date.now());
+const light = Date.now() - gpu.get('light') < 6048e5;
+gpu.set('starting', 1);
+let lost = false;
+addEventListener('pagehide', () => { if (!lost) gpu.set('starting', 0); });
+async function open3d() {
+  let why = '';
+  for (let i = 0; i < 8; i++) { // right after a crash the first tries can fail while a later one works
+    if (i) await new Promise(r => setTimeout(r, i % 2 ? 50 : 900));
+    const canvas = document.createElement('canvas'), full = !light && i % 2 === 0;
+    canvas.addEventListener('webglcontextcreationerror', e => { why = e.statusMessage || why; });
+    const context = canvas.getContext('webgl2', full ? { alpha: true, antialias: true } : { alpha: true, antialias: false });
+    if (context && !context.isContextLost()) return new THREE.WebGLRenderer({ canvas, context, alpha: true });
+  }
+  lost = true; gpu.set('light', Date.now());
+  throw new Error('No 3D view: ' + (why || (document.createElement('canvas').getContext('webgl') ? 'only WebGL 1 is available' : 'the browser gave no reason')));
+}
+const renderer = await open3d(); if (light) simplify();
+let started = false;
+renderer.domElement.addEventListener('webglcontextlost', () => {
+  lost = true; gpu.set('light', Date.now());
+  if (!started && !light && gpu.get('light')) return void setTimeout(() => location.reload(), 1000); // start over, lighter; never twice
+  setTimeout(() => { if (lost) dispatchEvent(new CustomEvent('no3d', { detail: 'No 3D view: the graphics chip stopped' })); }, 4000);
+});
+renderer.domElement.addEventListener('webglcontextrestored', () => { lost = false; if (started) { $('wait').hidden = true; restage = true; wake(); } });
+renderer.shadowMap.enabled = !light; renderer.shadowMap.type = THREE.PCFSoftShadowMap; renderer.shadowMap.autoUpdate = false;
 const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(26, 1, .5, 80);
 scene.add(new THREE.HemisphereLight('#fff', '#e6cdb4', .9));
 const rig = new THREE.Group(), key = new THREE.DirectionalLight('#fff6e8', 1.75); // the light turns with the board
@@ -48,6 +75,7 @@ const shots = {};
   for (const white of [true, false]) for (let f = 0; f < 8; f++) for (const t of ['rnbqkbnr'[f], 'p']) {
     if (t === 'k') continue;
     const p = makePiece(t, white, f); hold.clear(); hold.add(p); renderer.render(s, c); shots[p.name] = renderer.domElement.toDataURL();
+    await new Promise(r => setTimeout(r)); // one at a time; all at once is too much for some phones
   }
 }
 view.append(renderer.domElement);
@@ -295,7 +323,7 @@ function turn(to) {
 let size = '';
 function resize() {
   const w = view.clientWidth, h = view.clientHeight; if (!w || !h || size === w + 'x' + h) return; size = w + 'x' + h;
-  renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2)); renderer.setSize(w, h); camera.aspect = w / h; camera.updateProjectionMatrix(); swing(0);
+  renderer.setPixelRatio(Math.min(devicePixelRatio || 1, light ? Math.min(1.5, Math.sqrt(1e6 / (w * h))) : 2)); renderer.setSize(w, h); camera.aspect = w / h; camera.updateProjectionMatrix(); swing(0);
 }
 
 /* ---------- Pointer and keyboard ---------- */
@@ -367,6 +395,7 @@ view.addEventListener('keydown', e => {
 /* ---------- Start ---------- */
 if (flipped) board.paint(true);
 layOut(); panel(); drawMarks(); const sizer = new ResizeObserver(resize); sizer.observe(view); resize();
-$('wait').hidden = true; try { sessionStorage.removeItem('cakemate-repair'); } catch {} next();
+started = true; $('wait').hidden = true; try { sessionStorage.removeItem('cakemate-repair'); } catch {} next();
+setTimeout(() => { if (!lost) gpu.set('starting', 0); }, 5000);
 // For automated checks: where a square is on screen, and the current position
 window.chessView = { xy: (n, y = 0) => { const p = at(sqFrom(n)).setY(y).project(camera), b = canvas.getBoundingClientRect(); return [b.left + (p.x + 1) / 2 * b.width, b.top + (1 - p.y) / 2 * b.height]; }, get sans() { return sans; }, get busy() { return busy; }, get tweens() { return tweens.length; }, info: renderer.info };
