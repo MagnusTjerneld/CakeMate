@@ -10,6 +10,8 @@ It can be installed as an app (the install icon in Chrome or Edge, or Share → 
 
 Plain HTML, CSS and JavaScript with no build step. [Three.js](https://threejs.org) 0.170.0 and the Figtree font are included in `site/lib/`, so the game needs no other server.
 
+Devices that crash on the 3D view, or refuse it, get the same board painted without the graphics chip (`site/flat.js`, with piece pictures in `site/pieces.webp`). After changing a piece in `site/models.js`, run `node tools/piece-pictures.cjs` to redraw the pictures.
+
 | File | What it does |
 |---|---|
 | `site/chess.js` | Rules and computer opponent. Also runs as a Web Worker. |

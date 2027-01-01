@@ -618,7 +618,7 @@ export function makeBoard() {
   g.traverse(o => { if (o.name !== 'outline') o.receiveShadow = true; });
 
   // Squares: one painted sheet, so the grain and the coordinates come along
-  const cv = document.createElement('canvas'), N = cv.width = cv.height = 2048, S = N / 8, x = cv.getContext('2d');
+  const cv = document.createElement('canvas'), N = cv.width = cv.height = 2048, S = N / 8, x = cv.getContext('2d', { willReadFrequently: detail < 1 });
   const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8;
   const top = new THREE.Mesh(new THREE.PlaneGeometry(8, 8).rotateX(-PI / 2), paintMaterial({ map: tex, strokes: .35, still: true }));
   top.position.y = .002; top.receiveShadow = true; g.add(top);
@@ -652,5 +652,5 @@ export function makeBoard() {
     tex.needsUpdate = true;
   };
   paint(false);
-  return { group: g, paint };
+  return { group: g, paint, sheet: tex };
 }

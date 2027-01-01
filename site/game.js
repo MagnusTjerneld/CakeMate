@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { makePiece, makeBoard, paintMaterial, simplify, HEIGHT } from './models.js';
+import { FlatRenderer } from './flat.js';
 import { startAudio, setAudio, sound } from './audio.js';
 
 const $ = id => document.getElementById(id), view = $('view'), KIND = ' pnbrqk', NAME = { p: 'pawn', n: 'knight', b: 'bishop', r: 'rook', q: 'queen', k: 'king' };
@@ -19,34 +20,39 @@ function find(q) { return game.moves().find(m => m.from === q.from && m.to === q
 const human = () => opt.mode === '2' || (opt.mode === 'w') === (game.turn > 0);
 
 /* ---------- Scene ---------- */
-// Some phones crash on the full picture, and the browser then refuses the site a 3D view for a while. So the game notes
-// every start; if the last one failed or never finished, it draws a lighter picture (no shadows, fewer pixels, simpler shapes) for a week.
-const gpu = { get: k => { try { return +localStorage.getItem('cakemate-' + k) || 0; } catch { return 0; } }, set: (k, v) => { try { v ? localStorage.setItem('cakemate-' + k, v) : localStorage.removeItem('cakemate-' + k); } catch {} } };
-if (gpu.get('starting')) gpu.set('light', Date.now());
-const light = Date.now() - gpu.get('light') < 6048e5;
-gpu.set('starting', 1);
-let lost = false;
-addEventListener('pagehide', () => { if (!lost) gpu.set('starting', 0); });
+// Some devices crash on the 3D picture, and the browser then refuses the site 3D for a while. There are three
+// levels: 0 everything, 1 lighter 3D (no shadows, fewer pixels, simpler shapes), 2 no 3D at all: flat.js paints the same
+// board from ready-made pictures. One crash or unfinished start means level 2 from then on, so a device never crashes twice;
+// a button in the panel goes one level up again.
+const disk = { get: k => { try { return +localStorage.getItem('cakemate-' + k) || 0; } catch { return 0; } }, set: (k, v) => { try { v ? localStorage.setItem('cakemate-' + k, v) : localStorage.removeItem('cakemate-' + k); } catch {} } };
+let level = disk.get('level') || (disk.get('light') ? 2 : 0), lost = false; disk.set('light', 0);
+if (disk.get('starting') || location.hash === '#flat') level = 2;
+disk.set('level', level); disk.set('starting', level < 2 ? 1 : 0);
+const settled = () => { if (!lost) disk.set('starting', 0); };
+addEventListener('pagehide', settled); document.addEventListener('visibilitychange', () => { if (document.hidden) settled(); });
 async function open3d() {
+  if (level > 1) return null;
   let why = '';
-  for (let i = 0; i < 8; i++) { // right after a crash the first tries can fail while a later one works
+  for (let i = 0; i < 4 && !/blocked/i.test(why); i++) { // the first try can fail while a later one works
     if (i) await new Promise(r => setTimeout(r, i % 2 ? 50 : 900));
-    const canvas = document.createElement('canvas'), full = !light && i % 2 === 0;
+    const canvas = document.createElement('canvas');
     canvas.addEventListener('webglcontextcreationerror', e => { why = e.statusMessage || why; });
-    const context = canvas.getContext('webgl2', full ? { alpha: true, antialias: true } : { alpha: true, antialias: false });
+    const context = canvas.getContext('webgl2', { alpha: true, antialias: !level && i % 2 === 0 });
     if (context && !context.isContextLost()) return new THREE.WebGLRenderer({ canvas, context, alpha: true });
   }
-  lost = true; gpu.set('light', Date.now());
-  throw new Error('No 3D view: ' + (why || (document.createElement('canvas').getContext('webgl') ? 'only WebGL 1 is available' : 'the browser gave no reason')));
+  console.warn('No 3D view:', why || 'no reason given'); disk.set('starting', 0); return null;
 }
-const renderer = await open3d(); if (light) simplify();
+async function openFlat() { const pictures = new Image(); pictures.src = 'pieces.webp'; await pictures.decode(); return new FlatRenderer(pictures); }
+const in3d = await open3d(), renderer = in3d || await openFlat(), light = level > 0 || !in3d; if (light) simplify();
 let started = false;
 renderer.domElement.addEventListener('webglcontextlost', () => {
-  lost = true; gpu.set('light', Date.now());
-  if (!started && !light && gpu.get('light')) return void setTimeout(() => location.reload(), 1000); // start over, lighter; never twice
-  setTimeout(() => { if (lost) dispatchEvent(new CustomEvent('no3d', { detail: 'No 3D view: the graphics chip stopped' })); }, 4000);
+  lost = true;
+  const again = () => { disk.set('level', 2); disk.set('starting', 0); if (disk.get('level') !== 2) location.hash = 'flat'; location.reload(); }; // the game itself is saved
+  if (!document.hidden) return void setTimeout(again, 300);
+  // Lost in the background is no crash: the system wanted its memory back, and usually returns it when the game is shown again
+  document.addEventListener('visibilitychange', () => setTimeout(() => { if (lost) location.reload(); }, 1500), { once: true });
 });
-renderer.domElement.addEventListener('webglcontextrestored', () => { lost = false; if (started) { $('wait').hidden = true; restage = true; wake(); } });
+renderer.domElement.addEventListener('webglcontextrestored', () => { lost = false; if (started) { restage = true; wake(); } });
 renderer.shadowMap.enabled = !light; renderer.shadowMap.type = THREE.PCFSoftShadowMap; renderer.shadowMap.autoUpdate = false;
 const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(26, 1, .5, 80);
 scene.add(new THREE.HemisphereLight('#fff', '#e6cdb4', .9));
@@ -59,15 +65,19 @@ rig.add(key, key.target); scene.add(rig);
 await Promise.race([document.fonts?.load('600 46px Figtree').catch(() => {}), new Promise(r => setTimeout(r, 1000))]);
 await new Promise(r => setTimeout(r, 30)); // let the waiting text show before the models are built
 const board = makeBoard(); scene.add(board.group);
+// Without 3D a piece is only a named spot on the board; flat.js puts the picture there
+const model3d = in3d ? makePiece : (t, white, f) => { const g = new THREE.Group(); g.name = t + (white ? 'w' : 'b') + f; return g; };
 const table = new THREE.Mesh(new THREE.PlaneGeometry(40, 40).rotateX(-Math.PI / 2), new THREE.ShadowMaterial({ color: '#1f5a3a', opacity: .28 }));
 table.position.y = -.43; table.receiveShadow = true; scene.add(table);
+if (!in3d) Object.assign(renderer, { sun: key, sheet: board.sheet, skip: [board.group, table] });
 
 const at = s => new THREE.Vector3((s & 7) - 3.5, 0, 3.5 - (s >> 4));
 const squareAt = p => { const f = Math.floor(p.x + 4), r = Math.floor(4 - p.z); return f >= 0 && f < 8 && r >= 0 && r < 8 ? r * 16 + f : -1; };
 
 // Small pictures of the models for the trays and the promotion choice
 const shots = {};
-{
+if (!in3d) for (const c of 'wb') for (let f = 0; f < 8; f++) for (const t of ['rnbqkbnr'[f], 'p']) shots[t + c + f] = renderer.shot(t + c + f);
+else {
   const s = new THREE.Scene(), c = new THREE.PerspectiveCamera(20, .8, .1, 20), hold = new THREE.Group();
   s.add(new THREE.HemisphereLight('#fff', '#e6cdb4', .9), hold);
   const l = new THREE.DirectionalLight('#fff6e8', 1.75); l.position.set(-5, 9, 6); s.add(l);
@@ -87,7 +97,7 @@ let pieces = {}; // square -> group
 // A promoted piece keeps its file's look where one exists, otherwise the nearest matching model
 const model = { n: f => f < 4 ? 1 : 6, b: f => f < 4 ? 2 : 5, r: f => f < 4 ? 0 : 7, q: () => 3, k: () => 4, p: f => f };
 function spawn(p, file, s) {
-  const t = KIND[Math.abs(p)], g = makePiece(t, p > 0, model[t](file)), hit = new THREE.Mesh(proxies[t], proxyMat);
+  const t = KIND[Math.abs(p)], g = model3d(t, p > 0, model[t](file)), hit = new THREE.Mesh(proxies[t], proxyMat);
   hit.name = 'hit'; g.add(hit); g.userData = { t, white: p > 0, file: model[t](file), s }; g.scale.setScalar(SCALE); g.rotation.y = flipped ? Math.PI : 0;
   g.position.copy(at(s)); scene.add(g); pieces[s] = g; return g;
 }
@@ -295,7 +305,7 @@ for (const r of document.querySelectorAll('input[name=level]')) r.onchange = () 
 
 /* ---------- Camera ---------- */
 const controls = new OrbitControls(camera, renderer.domElement);
-Object.assign(controls, { enablePan: false, maxPolarAngle: 1.4, minPolarAngle: .05, dampingFactor: .12, enableDamping: !calm.matches, rotateSpeed: .7 });
+Object.assign(controls, { enablePan: false, maxPolarAngle: in3d ? 1.4 : 1, minPolarAngle: in3d ? .05 : .35, dampingFactor: .12, enableDamping: !calm.matches, rotateSpeed: .7 });
 controls.addEventListener('change', wake);
 const tilt = () => camera.aspect < 1.15 ? .62 : .8; // radians from straight down; steeper on narrow screens, where squares are small
 function home() { // the closest view that still holds the board and the tallest pieces
@@ -348,7 +358,8 @@ async function go(s, dropped) {
   if (ms.length === 1) { play(ms[0], dropped); return true; }
   const box = $('promo'), mine = epoch; box.querySelector('section').innerHTML = [5, 4, 3, 2].map(t => { const k = KIND[t]; return `<button data-t="${t}" id="promo-${k}"><img src="${shots[idOf(t * game.turn, s & 7)]}" alt="">${NAME[k][0].toUpperCase() + NAME[k].slice(1)}</button>`; }).join('');
   box.hidden = false; $('promo-q').focus();
-  const pick = await new Promise(done => { box.onclick = e => { const b = e.target.closest('button'); if (b) done(+b.dataset.t); else if (e.target === box) done(0); }; box.onkeydown = e => { if (e.key === 'Escape') done(0); }; });
+  // The tap that moved the pawn ends as a click on this box, so only a press that began here counts (detail is 0 from the keyboard)
+  const pick = await new Promise(done => { let fresh = false; box.onpointerdown = () => { fresh = true; }; box.onclick = e => { if (!fresh && e.detail) return; const b = e.target.closest('button'); if (b) done(+b.dataset.t); else if (e.target === box) done(0); }; box.onkeydown = e => { if (e.key === 'Escape') done(0); }; });
   if (mine !== epoch) return true;
   box.hidden = true; view.focus({ preventScroll: true });
   if (pick) play(ms.find(m => m.promo === pick), dropped); else { const g = pieces[sel]; if (g) g.position.copy(at(sel)); select(-1); }
@@ -396,6 +407,11 @@ view.addEventListener('keydown', e => {
 if (flipped) board.paint(true);
 layOut(); panel(); drawMarks(); const sizer = new ResizeObserver(resize); sizer.observe(view); resize();
 started = true; $('wait').hidden = true; try { sessionStorage.removeItem('cakemate-repair'); } catch {} next();
-setTimeout(() => { if (!lost) gpu.set('starting', 0); }, 5000);
+setTimeout(settled, 5000);
+const better = $('better'); // missing for a moment when the browser still holds an older page
+if (better) {
+  better.hidden = !light; better.textContent = in3d ? 'Try full 3D' : 'Try 3D view';
+  better.onclick = () => { disk.set('level', in3d ? level - 1 : Math.min(level, 1)); disk.set('starting', 0); lost = true; history.replaceState(null, '', location.pathname); location.reload(); };
+}
 // For automated checks: where a square is on screen, and the current position
 window.chessView = { xy: (n, y = 0) => { const p = at(sqFrom(n)).setY(y).project(camera), b = canvas.getBoundingClientRect(); return [b.left + (p.x + 1) / 2 * b.width, b.top + (1 - p.y) / 2 * b.height]; }, get sans() { return sans; }, get busy() { return busy; }, get tweens() { return tweens.length; }, info: renderer.info };
