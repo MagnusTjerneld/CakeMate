@@ -4,6 +4,8 @@ A 3D chess game where every piece is a dessert. Play the computer (easy, medium 
 
 **Play: https://magnustjerneld.github.io/CakeMate/**
 
+It can be installed as an app (the install icon in Chrome or Edge, or Share → Add to Home Screen on iPhone) and then works offline.
+
 ## How it is built
 
 Plain HTML, CSS and JavaScript with no build step. [Three.js](https://threejs.org) 0.170.0 loads from jsDelivr.
@@ -14,6 +16,8 @@ Plain HTML, CSS and JavaScript with no build step. [Three.js](https://threejs.or
 | `site/models.js` | The 3D models and the hand-painted shading, all made in code. |
 | `site/game.js` | Scene, animation, input and the side panel. |
 | `site/audio.js` | Music and effects. Missing files are skipped. |
+| `site/sw.js` | Keeps a copy of the game for offline play. |
+| `site/manifest.webmanifest` | Name, colours and icons of the installed app. |
 | `site/audio/` | Sound files. [AUDIO.md](AUDIO.md) lists what to make. |
 
 ## Run it locally

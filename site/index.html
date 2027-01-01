@@ -5,8 +5,11 @@
 <title>CakeMate</title>
 <meta name="description" content="CakeMate is a 3D chess game where every piece is a dessert. Play the computer or a friend on the same screen.">
 <link rel="icon" href="icon.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#4f2418">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;700&family=Gluten:wght@600&display=swap">
+<link rel="stylesheet" crossorigin href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;700&family=Gluten:wght@600&display=swap">
 <style>
 :root{color-scheme:light;--mint:#cdeed6;--choc:#4f2418;--deep:#381509;--cream:#ffefd0;--pink:#ff9aae}
 *{box-sizing:border-box;min-width:0}
@@ -61,6 +64,11 @@ button.main:hover{background:#ffb1c0}
 #promo button{background:#f7d9a6;color:var(--deep);padding:6px;width:72px;border-radius:14px}
 #promo button:hover{background:var(--pink)}
 #promo img{width:100%;display:block}
+#full{position:absolute;right:12px;top:12px;width:44px;padding:0;display:grid;place-items:center;border-radius:50%;background:var(--choc)}
+#full:hover{background:#713927}
+#full svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+#full .in,.full #full .out{display:none}
+.full #full .in{display:block}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 @media(max-width:860px){
   html,body{height:auto}
@@ -73,6 +81,17 @@ button.main:hover{background:#ffb1c0}
   #moves{max-height:210px}
   .acts{order:-1}#status{order:-2}h1{order:-3}
 }
+/* Full screen: the board, with the status and the main buttons in a slim bar below */
+.full,.full body{height:100%;overflow:hidden}
+.full #app{position:fixed;inset:0;z-index:1;display:flex;flex-direction:column;height:auto;min-height:0}
+.full #stage{flex:1;height:auto;min-height:0}
+.full aside{display:flex;flex-flow:row wrap;align-items:center;justify-content:center;gap:8px 18px;padding:10px 12px;overflow:visible}
+.full aside>:not(#status,.acts){display:none}
+.full #status{order:0;font-size:16px}
+.full #status.end{padding:6px 12px}
+.full .acts{order:1;display:flex}
+.full .acts button{padding:6px 12px}
+@media(max-width:560px){.full .acts{width:100%;gap:6px}.full .acts button{flex:1 1 auto;padding:4px 6px;font-size:14px}}
 </style>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
 </head>
@@ -81,6 +100,7 @@ button.main:hover{background:#ffb1c0}
   <main id="stage">
     <div id="view" tabindex="0" role="application" aria-label="Chess board. Arrow keys move the cursor, Enter picks up and puts down a piece, Escape cancels."></div>
     <p id="wait">Baking the pieces…</p>
+    <button id="full" aria-label="Full screen" aria-pressed="false" title="Full screen"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="out" d="M9 4H4v5M15 4h5v5M9 20H4v-5M15 20h5v-5"/><path class="in" d="M4 9h5V4M20 9h-5V4M4 15h5v5M20 15h-5v5"/></svg></button>
     <div id="promo" role="dialog" aria-modal="true" aria-labelledby="promo-title" hidden><div><p id="promo-title">Turn your pawn into</p><section></section></div></div>
   </main>
   <aside>
@@ -110,5 +130,6 @@ button.main:hover{background:#ffb1c0}
 <script src="chess.js"></script>
 <script>addEventListener('error',e=>{const w=document.getElementById('wait');if(w&&!w.hidden)w.textContent='The 3D view could not start. Reload the page, or try a browser with WebGL turned on.'},true)</script>
 <script type="module" src="game.js"></script>
+<script>if('serviceWorker'in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}))</script>
 </body>
 </html>

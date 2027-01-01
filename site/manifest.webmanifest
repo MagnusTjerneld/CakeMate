@@ -1,0 +1,18 @@
+{
+  "id": "./",
+  "name": "CakeMate",
+  "short_name": "CakeMate",
+  "description": "A 3D chess game where every piece is a dessert.",
+  "lang": "en",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#cdeed6",
+  "theme_color": "#4f2418",
+  "categories": ["games"],
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

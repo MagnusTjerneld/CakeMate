@@ -249,6 +249,17 @@ $('undo').onclick = () => { sound('undo'); rewind(1); if (opt.mode !== '2' && !h
 $('hint').onclick = async () => { const mine = epoch; $('hint').disabled = true; $('hint').textContent = 'Looking…'; const r = await ask('hard'); $('hint').textContent = 'Hint'; if (mine === epoch) { sound('hint'); select(-1); hinted = r; drawMarks(); $('say').textContent = `Try ${sqName(r.from)} to ${sqName(r.to)}`; } panel(); };
 $('flip').onclick = () => { sound('button'); turn(!flipped); };
 $('reset').onclick = () => { sound('button'); swing(); };
+// iPhones have no full screen for web pages; there the board still fills the whole browser window
+const root = document.documentElement;
+function fill(big) {
+  root.classList.toggle('full', big); $('full').setAttribute('aria-pressed', big);
+  $('full').title = big ? 'Leave full screen' : 'Full screen'; if (!big) scrollTo(0, 0);
+}
+$('full').onclick = () => {
+  sound('button'); const big = !root.classList.contains('full'); fill(big);
+  if (big) root.requestFullscreen?.({ navigationUI: 'hide' }).catch(() => {}); else if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+};
+document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement) fill(false); }); // Escape or the back gesture
 for (const k of ['sound', 'music']) $(k).onclick = () => { opt[k] = !opt[k]; setAudio(opt); panel(); save(); };
 for (const r of document.querySelectorAll('input[name=mode]')) r.onchange = () => { opt.mode = r.value; rebuild(); if (opt.mode !== '2') turn(opt.mode === 'b'); next(); };
 for (const r of document.querySelectorAll('input[name=level]')) r.onchange = () => { opt.level = r.value; save(); };
