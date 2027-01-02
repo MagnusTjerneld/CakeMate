@@ -14,10 +14,12 @@ try { saved = JSON.parse(localStorage.getItem('cakemate')) || {}; } catch {}
 const opt = { mode: ['w', 'b', '2'].includes(saved.mode) ? saved.mode : 'w', level: LEVELS[saved.level] ? saved.level : 'medium', sound: saved.sound !== false, music: saved.music !== false, colors: saved.colors === true };
 let list = [], sans = [], game = new Chess(), flipped = opt.mode === 'b';
 for (const q of Array.isArray(saved.list) ? saved.list : []) { const m = find(q); if (!m) break; sans.push(game.san(m)); game.make(m); list.push({ from: m.from, to: m.to, promo: m.promo }); }
+let who = list.length ? saved.who || opt.mode : null; // the side people played when they last moved, or nothing when they have not
 let old = Array.isArray(saved.old?.list) && ['w', 'b', '2'].includes(saved.old.mode) ? saved.old : null; // the game before this one and who played it, until a new one replaces it
-const snapshot = () => ({ ...opt, list, old });
+const snapshot = () => ({ ...opt, list, who, old });
 const save = () => { try { localStorage.setItem('cakemate', JSON.stringify(snapshot())); } catch {} };
 function find(q) { return game.moves().find(m => m.from === q.from && m.to === q.to && m.promo === (q.promo || 0)); }
+const root = document.documentElement, small = matchMedia($('compact')?.media || 'not all'), paused = () => small.matches && root.classList.contains('menu');
 const human = () => opt.mode === '2' || (opt.mode === 'w') === (game.turn > 0);
 
 /* ---------- Scene ---------- */
@@ -75,13 +77,13 @@ if (!in3d) Object.assign(renderer, { sun: key, sheet: board.sheet, skip: [board.
 const at = s => new THREE.Vector3((s & 7) - 3.5, 0, 3.5 - (s >> 4));
 const squareAt = p => { const f = Math.floor(p.x + 4), r = Math.floor(4 - p.z); return f >= 0 && f < 8 && r >= 0 && r < 8 ? r * 16 + f : -1; };
 
-// Small pictures of the models for the trays and the promotion choice; a pawn has one in each set of colours
+// Small pictures of the models for the trays, the menu and the promotion choice; a pawn has one in each set of colours
 const shots = {}, shotKey = id => id + (opt.colors && id[0] === 'p' ? '*' : '');
 async function photograph(pause) {
   const s = new THREE.Scene(), c = new THREE.PerspectiveCamera(20, .8, .1, 20), hold = new THREE.Group();
   s.add(new THREE.HemisphereLight('#fff', '#e6cdb4', .9), hold);
   const l = new THREE.DirectionalLight('#fff6e8', 1.75); l.position.set(-5, 9, 6); s.add(l);
-  c.position.set(0, 2.5, 4.1); c.lookAt(0, .6, 0); if (in3d) { renderer.setPixelRatio(1); renderer.setSize(112, 140); } scene.updateMatrixWorld();
+  c.position.set(0, 2.5, 4.1); c.lookAt(0, .6, 0); if (in3d) { renderer.setPixelRatio(1); renderer.setSize(224, 280); } scene.updateMatrixWorld();
   for (const white of [true, false]) for (let f = 0; f < 8; f++) for (const t of ['rnbqkbnr'[f], 'p']) {
     const id = t + (white ? 'w' : 'b') + f; if (t === 'k' || shots[shotKey(id)]) continue;
     if (!in3d) { shots[shotKey(id)] = renderer.shot(id); continue; }
@@ -149,7 +151,7 @@ function select(s) { if (pieces[sel]) pieces[sel].scale.setScalar(SCALE); sel = 
 let tweens = [], frameId = 0, last = 0, restage = true, slow = 0, beat = 0;
 // Only the picked-up piece moves while it waits: a small bounce, seven steps a second
 setInterval(() => {
-  if (calm.matches || document.hidden || !$('wait').hidden) return;
+  if (calm.matches || document.hidden || !$('wait').hidden || paused()) return;
   const g = pieces[sel]; if (!g || busy || drag?.on) return;
   const k = Math.sin(++beat * 1.05) * .045; g.scale.set(SCALE * (1 - k * .6), SCALE * (1 + k), SCALE * (1 - k * .6)); restage = true;
   wake();
@@ -217,6 +219,7 @@ let busy = false, epoch = 0; // epoch changes on undo, new game and so on, so la
 async function play(m, dropped) {
   const san = game.san(m), mine = ++epoch, g = pieces[m.from], from = g.position.clone(), to = at(m.to);
   const cs = m.cap ? (m.flag === 'e' ? m.to - 16 * game.turn : m.to) : -1, victim = pieces[cs];
+  if (human()) who = opt.mode;
   game.make(m); list.push({ from: m.from, to: m.to, promo: m.promo }); sans.push(san); save();
   delete pieces[m.from]; if (victim) delete pieces[cs]; pieces[m.to] = g;
   let rook, rt;
@@ -258,16 +261,16 @@ async function ask(level) {
   return r;
 }
 async function next() {
-  if (human() || game.result()) return;
+  if (busy || human() || game.result() || paused()) return;
   const mine = epoch, t0 = performance.now(), r = await ask(opt.level);
   await new Promise(d => setTimeout(d, Math.max(0, 420 - (performance.now() - t0))));
-  if (mine !== epoch || human()) return;
+  if (mine !== epoch || human() || paused()) return;
   const m = find(r); if (m) play(m);
 }
 
 /* ---------- Panel ---------- */
 const side = t => t > 0 ? 'White' : 'Black', WORTH = { p: 1, n: 3, b: 3, r: 5, q: 9 };
-const played = () => list.filter((_, i) => opt.mode === '2' || !(i % 2) === (opt.mode === 'w')).length; // moves made by people
+const played = () => who && list.length > (who === 'b' ? 1 : 0); // whether people have moved; as Black the computer opens
 function panel() {
   const over = game.result(), st = $('status'), duel = opt.mode === '2', me = opt.mode === 'w' ? 1 : -1, check = game.inCheck();
   st.className = over ? 'end' : (game.turn > 0 ? 'white' : 'black') + (human() ? '' : ' busy');
@@ -280,24 +283,28 @@ function panel() {
     $(el).innerHTML = `<span>${name} ate</span>` + (ids.length ? `<div>${ids.map(i => `<i><img src="${shots[shotKey(i)]}" alt="${NAME[i[0]]}"></i>`).join('')}</div>` : '<em>nothing yet</em>') + (lead > 0 ? `<b>+${lead}</b>` : '');
   }
   const rows = []; for (let i = 0; i < sans.length; i += 2) rows.push(`<li><i>${i / 2 + 1}.</i>${[i, i + 1].map(k => `<span class="${k === sans.length - 1 ? 'now' : ''}">${sans[k] || ''}</span>`).join('')}</li>`);
-  if (!played()) rows.push(`<li class="tip">${old ? 'New game! Undo brings the last one back.' : 'Tap a piece to see where it can go, or drag it there. Drag the table to look around, pinch or scroll to zoom.'}</li>`);
+  if (!played()) rows.push(`<li class="tip">${old ? 'New game! Undo brings the last one back.' : 'Tap or drag a piece to move it. Drag the table to look around, pinch or scroll to zoom.'}</li>`);
   $('moves').innerHTML = rows.join('');
-  $('moves').scrollTop = 1e6;
+  latestMove();
   $('undo').disabled = !played() && !old; $('hint').disabled = !!over || !human() || busy;
   $('levels').hidden = opt.mode === '2';
   $('mode-' + opt.mode).checked = true; $('level-' + opt.level).checked = true;
+  if ($('go')) {
+    $('go').textContent = over ? 'New game' : played() ? 'Continue' : 'Play'; $('again').textContent = over ? 'See the board' : 'New game'; $('again').hidden = !over && !played();
+    $('cakes').innerHTML = ['rw0', 'pw1', 'qw3', 'pb6', 'nb1'].map(k => `<img src="${shots[shotKey(k)]}" alt="">`).join('');
+  }
   for (const k of ['sound', 'music', 'colors']) $(k)?.setAttribute('aria-pressed', opt[k]);
 }
-function rebuild() { epoch++; busy = false; tweens = []; $('promo').hidden = true; controls.enabled = true; drag = null; layOut(); select(-1); panel(); save(); }
+const latestMove = () => $('moves').scrollTo(1e6, 1e6);
+function rebuild() { if (!played()) who = null; epoch++; busy = false; tweens = []; $('promo').hidden = true; controls.enabled = true; drag = null; layOut(); select(-1); panel(); save(); }
 function rewind(n) { const keep = list.slice(0, Math.max(0, list.length - n)); game = new Chess(); list = []; sans = []; for (const q of keep) { const m = find(q); sans.push(game.san(m)); game.make(m); list.push(q); } }
-$('new').onclick = () => { sound('new-game'); if (played()) old = { list, mode: opt.mode }; replace([]); };
-const replace = moves => { game = new Chess(); list = []; sans = []; for (const q of moves) { const m = find(q); if (!m) break; sans.push(game.san(m)); game.make(m); list.push({ from: m.from, to: m.to, promo: m.promo }); } rebuild(); next(); };
-$('undo').onclick = () => { sound('undo'); if (!played() && old) { const back = old, same = opt.mode === back.mode; old = null; opt.mode = back.mode; replace(back.list); if (!same && back.mode !== '2') turn(back.mode === 'b'); return; } rewind(1); if (opt.mode !== '2' && !human() && list.length) rewind(1); rebuild(); next(); };
+$('new').onclick = () => { sound('new-game'); if (played()) old = { list, mode: who }; replace([]); };
+const replace = (moves, by = null) => { who = by; game = new Chess(); list = []; sans = []; for (const q of moves) { const m = find(q); if (!m) break; sans.push(game.san(m)); game.make(m); list.push({ from: m.from, to: m.to, promo: m.promo }); } rebuild(); next(); };
+$('undo').onclick = () => { sound('undo'); if (!played() && old) { const back = old, same = opt.mode === back.mode; old = null; opt.mode = back.mode; replace(back.list, back.mode); if (!same && back.mode !== '2') turn(back.mode === 'b'); return; } rewind(1); if (opt.mode !== '2' && !human() && list.length) rewind(1); rebuild(); next(); };
 $('hint').onclick = async () => { const mine = epoch; $('hint').disabled = true; $('hint').textContent = 'Looking…'; const r = await ask('hard'); $('hint').textContent = 'Hint'; if (mine === epoch) { sound('hint'); select(-1); hinted = r; drawMarks(); $('say').textContent = `Try ${sqName(r.from)} to ${sqName(r.to)}`; } panel(); };
 $('flip').onclick = () => { sound('button'); turn(!flipped); };
 $('reset').onclick = () => { sound('button'); swing(); };
 // iPhones have no full screen for web pages; there the board still fills the whole browser window
-const root = document.documentElement;
 function fill(big) {
   root.classList.toggle('full', big); $('full').setAttribute('aria-pressed', big);
   $('full').title = big ? 'Leave full screen' : 'Full screen'; if (!big) scrollTo(0, 0);
@@ -306,7 +313,31 @@ $('full').onclick = () => {
   sound('button'); const big = !root.classList.contains('full'); fill(big);
   if (big) root.requestFullscreen?.({ navigationUI: 'hide' }).catch(() => {}); else if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
 };
-document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement) fill(false); }); // Escape or the back gesture
+document.addEventListener('fullscreenchange', () => { // Escape or the back gesture; on a phone that leads to the menu
+  if (document.fullscreenElement) return;
+  if (small.matches) showMenu(true); else fill(false);
+});
+
+/* ---------- Menu and game: the two states of small screens ---------- */
+let keys = false; // focus follows the state only for people who use a keyboard; others would just see a frame
+for (const e of ['keydown', 'pointerdown']) addEventListener(e, () => { keys = e === 'keydown'; }, { capture: true });
+function showMenu(on) {
+  const was = paused(); root.classList.toggle('menu', on);
+  for (const e of [$('stage'), document.querySelector('.game')]) e.inert = paused();
+  if (was === paused()) return;
+  if (keys) (was ? view : $('go')).focus({ preventScroll: true });
+  if (was) next(); // the computer waits while the menu is open
+}
+function enter() {
+  if (matchMedia('(pointer:coarse)').matches && !document.fullscreenElement) root.requestFullscreen?.({ navigationUI: 'hide' }).catch(() => {});
+  showMenu(false);
+}
+if ($('go')) {
+  $('menu').onclick = () => { sound('button'); showMenu(true); };
+  $('go').onclick = () => { if (game.result()) $('new').onclick(); else sound('button'); enter(); };
+  $('again').onclick = () => { if (game.result()) sound('button'); else $('new').onclick(); enter(); };
+}
+small.onchange = () => { if (!small.matches) showMenu(false); fill(!small.matches && !!document.fullscreenElement); next(); };
 for (const k of ['sound', 'music']) $(k).onclick = () => { opt[k] = !opt[k]; setAudio(opt); panel(); save(); };
 if ($('colors')) $('colors').onclick = () => {
   sound('button'); opt.colors = !opt.colors; if (!in3d) renderer.two = opt.colors;
@@ -422,8 +453,8 @@ view.addEventListener('keydown', e => {
 /* ---------- Start ---------- */
 if (flipped) board.paint(true);
 layOut(); panel(); drawMarks(); const sizer = new ResizeObserver(resize); sizer.observe(view); resize();
-const latest = new ResizeObserver(() => { $('moves').scrollTop = 1e6; }); latest.observe($('moves'));
-started = true; $('wait').hidden = true; try { sessionStorage.removeItem('cakemate-repair'); } catch {} next();
+const latest = new ResizeObserver(latestMove); latest.observe($('moves'));
+started = true; $('wait').hidden = true; if (small.matches) showMenu(true); try { sessionStorage.removeItem('cakemate-repair'); } catch {} next();
 setTimeout(settled, 5000);
 const better = $('better'); // missing for a moment when the browser still holds an older page
 if (better) {

@@ -11,7 +11,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
 @font-face{font-family:Figtree;src:url(lib/figtree/figtree.woff2) format("woff2");font-weight:300 900;font-display:swap}
-:root{color-scheme:light;--mint:#cdeed6;--choc:#4f2418;--deep:#381509;--cream:#ffefd0;--pink:#ff9aae}
+:root{color-scheme:light;--mint:#cdeed6;--choc:#4f2418;--deep:#381509;--cream:#ffefd0;--pink:#ff9aae;
+  --down:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='22' height='32'%3E%3Cpath d='M9 -8C9 0 15 0 15 8S9 16 9 24 15 32 15 40' fill='none' stroke='%23381509' stroke-width='11'/%3E%3Cpath d='M9 -8C9 0 15 0 15 8S9 16 9 24 15 32 15 40' fill='none' stroke='%23ffe6bb' stroke-width='7'/%3E%3C/svg%3E") repeat-y;
+  --across:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='22'%3E%3Cpath d='M-8 9C0 9 0 15 8 15S16 9 24 9 32 15 40 15' fill='none' stroke='%23381509' stroke-width='11'/%3E%3Cpath d='M-8 9C0 9 0 15 8 15S16 9 24 9 32 15 40 15' fill='none' stroke='%23ffe6bb' stroke-width='7'/%3E%3C/svg%3E") repeat-x}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%}
 body{margin:0;background:var(--mint);color:var(--cream);font:16px/1.45 Figtree,system-ui,sans-serif;overflow-x:clip}
@@ -23,12 +25,14 @@ h1{grid-area:1/2;margin:0;font-size:0}
 h1 img{display:block;width:min(100%,var(--logo)*2.915);height:auto;margin:0 auto}
 aside{grid-area:2/2;padding-block:14px 18px;display:flex;flex-direction:column;gap:14px;overflow:auto}
 aside>*,.game>*{flex-shrink:0}
-.game,.setup{display:flex;flex-direction:column;gap:14px}
+.game,.setup,.opts{display:flex;flex-direction:column;gap:14px}
+.title,.start,#menu{display:none}
 .game{flex:1 0 auto}
-#edge{grid-area:1/2/3/3;z-index:1;width:22px;pointer-events:none;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='22' height='32'%3E%3Cpath d='M9 -8C9 0 15 0 15 8S9 16 9 24 15 32 15 40' fill='none' stroke='%23381509' stroke-width='11'/%3E%3Cpath d='M9 -8C9 0 15 0 15 8S9 16 9 24 15 32 15 40' fill='none' stroke='%23ffe6bb' stroke-width='7'/%3E%3C/svg%3E") repeat-y}
-#stage{position:relative;overflow:hidden;background:radial-gradient(70% 50% at 30% 18%,#e6f8e8 0,#e6f8e800 100%),radial-gradient(60% 50% at 85% 85%,#a9d9ba 0,#a9d9ba00 100%),var(--mint)}
+#edge{grid-area:1/2/3/3;z-index:1;width:22px;pointer-events:none;background:var(--down)}
+#stage{overflow:hidden}
+#stage,.title{position:relative;background:radial-gradient(70% 50% at 30% 18%,#e6f8e8 0,#e6f8e800 100%),radial-gradient(60% 50% at 85% 85%,#a9d9ba 0,#a9d9ba00 100%),var(--mint)}
 /* brushed gouache over the table */
-#stage::before{content:"";position:absolute;inset:0;opacity:.55;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='900' height='900'%3E%3Cfilter id='b' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.004 .03' numOctaves='3' seed='4' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .5 0 0 0 0 .76 0 0 0 0 .6 1.5 0 0 0 -.56'/%3E%3C/filter%3E%3Crect width='900' height='900' filter='url(%23b)'/%3E%3C/svg%3E")}
+#stage::before,.title::before{content:"";position:absolute;inset:0;opacity:.55;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='900' height='900'%3E%3Cfilter id='b' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.004 .03' numOctaves='3' seed='4' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .5 0 0 0 0 .76 0 0 0 0 .6 1.5 0 0 0 -.56'/%3E%3C/filter%3E%3Crect width='900' height='900' filter='url(%23b)'/%3E%3C/svg%3E")}
 #view{position:absolute;inset:0;scroll-margin-top:var(--inset);outline:none;touch-action:none;cursor:default}
 #view canvas{display:block}
 #view:focus-visible{box-shadow:inset 0 0 0 4px var(--choc)}
@@ -101,23 +105,17 @@ button.main,button.main:active{background:var(--pink);color:var(--deep)}
   button.main:hover{background:#ffb1c0}
   #promo button:hover:not(:active){background:var(--pink)}
 }
-/* Phones on their side */
-@media(max-height:500px){h1{padding:12px 14px 0 32px}aside{padding:10px 14px 14px 32px;gap:10px}.game,.setup{gap:10px}}
-/* Upright screens: the logo lies on the table above the board, the panel comes below and the page scrolls */
-@media(max-aspect-ratio:11/10){
+/* Large upright screens: the logo lies on the table above the board and the panel comes below */
+@media(max-aspect-ratio:11/10) and (min-width:861px) and (min-height:1161px){
   html,body{height:auto}
   body{background:var(--choc)}
-  #app{--inset:clamp(64px,16vw,112px);grid-template:minmax(calc(var(--inset) + min(86vw,60svh)),1fr) auto/minmax(0,1fr);height:auto;min-height:100svh}
+  #app{--inset:clamp(64px,16vw,112px);grid-template:minmax(calc(var(--inset) + min(80vw,52svh)),1fr) auto/minmax(0,1fr);height:auto;min-height:100svh}
   #stage{grid-area:1/1}
   h1{grid-area:1/1;justify-self:center;align-self:start;z-index:1;padding:8px 0 0;background:none;pointer-events:none}
   h1 img{width:auto;height:calc(var(--inset) - 8px)}
   #app:has(#promo:not([hidden])) h1{opacity:.35}
-  aside{grid-area:2/1;padding:34px 16px 24px;overflow:visible}
-  #edge{grid-area:2/1;width:auto;height:22px;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='22'%3E%3Cpath d='M-8 9C0 9 0 15 8 15S16 9 24 9 32 15 40 15' fill='none' stroke='%23381509' stroke-width='11'/%3E%3Cpath d='M-8 9C0 9 0 15 8 15S16 9 24 9 32 15 40 15' fill='none' stroke='%23ffe6bb' stroke-width='7'/%3E%3C/svg%3E") repeat-x}
-  #moves{flex:none;max-height:210px}
-}
-@media(max-aspect-ratio:11/10) and (min-width:640px){
-  aside{display:grid;grid-template-columns:1fr 1fr;gap:24px;padding-inline:24px}
+  aside{grid-area:2/1;padding:34px 24px 24px;overflow:visible;display:grid;grid-template-columns:1fr 1fr;gap:24px}
+  #edge{grid-area:2/1;width:auto;height:22px;background:var(--across)}
   #moves{flex:1 1 100px;height:0}
 }
 /* Full screen: only the board, whose turn it is and the main buttons */
@@ -140,9 +138,77 @@ button.main,button.main:active{background:var(--pink);color:var(--deep)}
   .full .acts{flex-direction:row;gap:6px}
   .full .acts button{flex:1 1 auto;min-width:0;padding:4px 6px;font-size:14px}
 }
-@media(max-height:360px) and (min-aspect-ratio:11/10){.full aside{padding-block:6px}.full .game{gap:6px}.full .acts{gap:6px}.full #status{min-height:0;padding-block:3px}}
-@media(max-width:380px) and (max-aspect-ratio:11/10){.full .acts{flex-direction:column}.full .acts div{display:flex;gap:6px}}
 @media(prefers-reduced-motion:reduce){#wait::before,#status::before{animation:none!important}.switch::after{transition:none}}
+</style>
+<!-- Phones and small tablets have two states, each filling the screen: the menu (html.menu) and the game. game.js reads the sizes from this media attribute. -->
+<style id="compact" media="(max-aspect-ratio:11/10) and (max-width:860px),(max-aspect-ratio:11/10) and (max-height:1160px),(max-height:500px)">
+html,body{overflow:hidden;overscroll-behavior:none}
+#app{--inset:0px;position:fixed;inset:0;height:auto;grid-template:minmax(0,1fr) auto/minmax(0,1fr)}
+#stage{grid-area:1/1}
+h1,#full{display:none}
+aside{grid-area:2/1;padding:30px 12px 12px;overflow:visible}
+#edge{grid-area:2/1;width:auto;height:22px;background:var(--across)}
+/* The game: the board, then whose turn it is, what was eaten, the moves on one line, and the buttons by the thumb */
+.game{gap:8px}
+#status{height:46px;font-size:17px;padding-block:0}
+.trays{padding-block:4px}
+.tray{height:35px}
+.tray i{flex-basis:22px}
+.tray i:last-child{width:28px}
+.tray img{width:28px;height:35px}
+#moves{display:flex;align-items:center;gap:14px;flex:none;height:48px;min-height:0;padding-block:0;overflow:auto hidden;scrollbar-width:none}
+#moves li{display:flex;flex:none;gap:6px}
+#moves .tip{flex:1;font-size:13px;line-height:1.3}
+#menu{display:block}
+#new:not(.main),.acts:has(.main) :is(#hint,#reset){display:none}
+.acts{order:1;flex-direction:row;gap:6px}
+.acts div{display:contents}
+.acts button{flex:1 1 auto;min-width:44px;min-height:50px;padding:4px 6px;font-size:14px}
+/* The menu: the logo and some cakes on the table, then the settings */
+html:not(.menu) .setup{display:none}
+.setup{position:fixed;inset:0;z-index:2;background:var(--choc);padding:0 16px 16px;gap:clamp(8px,1.8svh,16px)}
+.opts{gap:inherit;width:100%;max-width:520px;margin:0 auto}
+.title{flex:1 1 0;min-height:76px;margin:0 -16px 20px;display:flex;flex-direction:column;align-items:center;justify-content:space-evenly;container-type:size}
+.title::after{content:"";position:absolute;left:0;right:0;top:100%;height:22px;background:var(--across)}
+.title img{position:relative}
+.logo{width:auto;height:auto;max-width:min(88%,480px);max-height:calc(100% - 16px)}
+.cakes{display:none}
+@container(min-height:230px){.logo{max-height:60%}.cakes{display:flex;align-items:flex-end}.cakes img{width:min(20cqw,27cqh,124px);margin:0 -1cqw;filter:drop-shadow(5px 3px 3px #2f6b4a59)}}
+.start{display:flex;gap:8px;width:100%;max-width:520px;margin:0 auto}
+.start button{flex:1 1 0;min-height:54px;font-size:17px}
+.start .main{flex-grow:1.6}
+/* While the cakes bake there is nothing to press yet */
+#app:has(#wait:not([hidden])) :is(aside,#edge){display:none}
+/* Tall phones have room for the moves as a list */
+@media(max-aspect-ratio:1/2){
+  #moves{display:block;height:clamp(96px,100svh - 93vw - 262px,156px);padding-block:8px;overflow:hidden auto}
+  #moves li{display:grid}
+  #moves .tip{display:block;font-size:15px;line-height:1.45}
+}
+@media(max-aspect-ratio:11/10) and (max-height:600px){#moves{display:none}}
+/* On its side: the same two states with the panel to the right */
+@media(min-aspect-ratio:11/10){
+  #app{grid-template:minmax(0,1fr)/minmax(0,1fr) clamp(200px,100vw - 140svh,300px)}
+  aside{grid-area:1/2;padding:10px 12px 10px 32px}
+  #edge{grid-area:1/2;width:22px;height:auto;background:var(--down)}
+  .game{flex:1 1 0}
+  #moves{display:block;flex:1 1 0;height:auto;padding-block:6px;overflow:hidden auto}
+  #moves li{display:grid}
+  .acts{display:grid;grid-template-columns:repeat(6,1fr)}
+  .acts button{grid-column:span 2;min-height:44px;padding-inline:2px}
+  #flip,#reset,.acts:has(.main) button{grid-column:span 3}
+  .setup{display:grid;grid-template:minmax(0,1fr) auto/1fr 1fr;padding:0;gap:0}
+  .title{grid-area:1/1/3/2;margin:0;min-height:0;padding-bottom:70px;container-type:normal}
+  .title::after{left:100%;right:auto;top:0;bottom:0;width:22px;height:auto;background:var(--down)}
+  .logo{max-height:100%}
+  .start{grid-area:2/1;position:relative;padding:0 14px 14px}
+  .opts{grid-area:1/2/3/3;align-self:center;padding:4px 14px 4px 36px;gap:clamp(6px,2svh,12px)}
+}
+@media(min-aspect-ratio:11/10) and (max-width:700px){
+  .tray span{width:24px;font-size:0}
+  .tray span::before{content:"";display:block;width:14px;height:14px;border-radius:50%;border:2px solid var(--cream);background:var(--cream)}
+  #eatenb span::before{background:#2a0f08}
+}
 </style>
 <script type="importmap">{"imports":{"three":"./lib/three/three.module.min.js","three/addons/":"./lib/three/addons/"}}</script>
 </head>
@@ -159,14 +225,17 @@ button.main,button.main:active{background:var(--pink);color:var(--deep)}
     <div class="game">
       <p id="status" role="status">White to move</p>
       <div class="acts">
-        <div><button id="new">New game</button><button id="undo">Undo</button><button id="hint">Hint</button></div>
+        <div><button id="menu">Menu</button><button id="new">New game</button><button id="undo">Undo</button><button id="hint">Hint</button></div>
         <div><button id="flip">Flip board</button><button id="reset">Reset view</button></div>
       </div>
       <div class="trays"><div class="tray" id="eatenw"></div><div class="tray" id="eatenb"></div></div>
       <ol id="moves" aria-label="Moves"></ol>
     </div>
     <div class="setup">
-      <fieldset><legend>Play</legend><div class="seg">
+      <div class="title"><img class="logo" src="logo.webp" width="1000" height="343" alt="CakeMate"><div class="cakes" id="cakes" aria-hidden="true"></div></div>
+      <div class="start"><button id="go" class="main">Play</button><button id="again" hidden>New game</button></div>
+      <div class="opts">
+      <fieldset><legend>Game</legend><div class="seg">
         <label><input type="radio" name="mode" id="mode-w" value="w"><span>As White</span></label>
         <label><input type="radio" name="mode" id="mode-b" value="b"><span>As Black</span></label>
         <label><input type="radio" name="mode" id="mode-2" value="2"><span>Two players</span></label></div></fieldset>
@@ -177,6 +246,7 @@ button.main,button.main:active{background:var(--pink);color:var(--deep)}
       <div class="row">
         <button class="switch" id="sound" aria-pressed="true">Sound</button><button class="switch" id="music" aria-pressed="true">Music</button>
         <button class="switch" id="colors" aria-pressed="false">Optional colors</button><button id="better" hidden></button>
+      </div>
       </div>
     </div>
   </aside>

@@ -44,7 +44,7 @@ export class FlatRenderer {
   setPixelRatio(r) { this.ratio = r; this.setSize(this.w, this.h); }
   setSize(w, h) { this.w = w; this.h = h; plain(this.sides, Math.max(1, Math.floor(w * this.ratio)), Math.max(1, Math.floor(h * this.ratio))); this.domElement.style.width = w + 'px'; this.domElement.style.height = h + 'px'; this.seen = ''; }
   // The picture of one piece as an image address, for the trays
-  shot(id) { const c = plain(document.createElement('canvas'), 112, 140), x = pen(c); if (id[0] === 'p') x.setTransform(1.2, 0, 0, 1.2, -11, -38); this.stamp(x, id, 112, 140); return c.toDataURL(); }
+  shot(id) { const c = plain(document.createElement('canvas'), 224, 280), x = pen(c); if (id[0] === 'p') x.setTransform(1.2, 0, 0, 1.2, -22, -50); this.stamp(x, id, 224, 280); return c.toDataURL(); }
   stamp(x, id, w, h) { const row = id[0] !== 'p' ? (id[1] === 'b' ? 2 : 0) : (id[1] === 'b' ? 3 : 1) + (this.two ? (id[1] === 'b' ? 2 : 3) : 0); x.drawImage(this.pictures, id[2] * CELL.w, row * CELL.h, CELL.w, CELL.h, 0, 0, w, h); }
 
   // The page elements for one thing in the scene
