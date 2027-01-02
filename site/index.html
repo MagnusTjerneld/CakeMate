@@ -15,86 +15,134 @@
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%}
 body{margin:0;background:var(--mint);color:var(--cream);font:16px/1.45 Figtree,system-ui,sans-serif;overflow-x:clip}
-#app{display:grid;grid-template-columns:minmax(0,1fr) 340px;height:100%;min-height:560px}
+/* Side by side: the table to the left; logo, game and settings to the right, with a piped cream edge between them */
+#app{--inset:0px;--logo:clamp(40px,13vh,112px);display:grid;grid-template:auto minmax(0,1fr)/minmax(0,1fr) clamp(300px,26vw,380px);height:100%}
+#stage{grid-area:1/1/3/2}
+h1,aside{background:var(--choc);padding:20px 24px 0 38px}
+h1{grid-area:1/2;margin:0;font-size:0}
+h1 img{display:block;width:min(100%,var(--logo)*2.915);height:auto;margin:0 auto}
+aside{grid-area:2/2;padding-block:14px 18px;display:flex;flex-direction:column;gap:14px;overflow:auto}
+aside>*,.game>*{flex-shrink:0}
+.game,.setup{display:flex;flex-direction:column;gap:14px}
+.game{flex:1 0 auto}
+#edge{grid-area:1/2/3/3;z-index:1;width:22px;pointer-events:none;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='22' height='32'%3E%3Cpath d='M9 -8C9 0 15 0 15 8S9 16 9 24 15 32 15 40' fill='none' stroke='%23381509' stroke-width='11'/%3E%3Cpath d='M9 -8C9 0 15 0 15 8S9 16 9 24 15 32 15 40' fill='none' stroke='%23ffe6bb' stroke-width='7'/%3E%3C/svg%3E") repeat-y}
 #stage{position:relative;overflow:hidden;background:radial-gradient(70% 50% at 30% 18%,#e6f8e8 0,#e6f8e800 100%),radial-gradient(60% 50% at 85% 85%,#a9d9ba 0,#a9d9ba00 100%),var(--mint)}
 /* brushed gouache over the table */
 #stage::before{content:"";position:absolute;inset:0;opacity:.55;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='900' height='900'%3E%3Cfilter id='b' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.004 .03' numOctaves='3' seed='4' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .5 0 0 0 0 .76 0 0 0 0 .6 1.5 0 0 0 -.56'/%3E%3C/filter%3E%3Crect width='900' height='900' filter='url(%23b)'/%3E%3C/svg%3E")}
-#view{position:absolute;inset:0;outline:none;touch-action:none;cursor:default}
+#view{position:absolute;inset:0;scroll-margin-top:var(--inset);outline:none;touch-action:none;cursor:default}
 #view canvas{display:block}
 #view:focus-visible{box-shadow:inset 0 0 0 4px var(--choc)}
+#wait{position:absolute;inset:var(--inset) 0 0;margin:0;display:grid;place-content:center;justify-items:center;color:var(--choc);font-weight:600;text-align:center;padding:16px}
+#wait::before{content:"";width:88px;height:88px;margin-bottom:10px;background:url(icon.png) center/contain no-repeat;animation:hop .7s cubic-bezier(.3,0,.4,1) infinite alternate}
 #wait small{display:block;margin-top:8px;font-weight:400;overflow-wrap:anywhere}
-#wait{position:absolute;inset:0;display:grid;place-content:center;color:var(--choc);font-weight:600;text-align:center;padding:16px}
-aside{position:relative;background:var(--choc);padding:26px 24px 20px 38px;display:flex;flex-direction:column;gap:16px;overflow:auto}
-/* piped cream edge between the table and the panel */
-#edge{position:absolute;left:0;top:0;bottom:0;width:22px;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='22' height='32'%3E%3Cpath d='M9 -8C9 0 15 0 15 8S9 16 9 24 15 32 15 40' fill='none' stroke='%23381509' stroke-width='11'/%3E%3Cpath d='M9 -8C9 0 15 0 15 8S9 16 9 24 15 32 15 40' fill='none' stroke='%23ffe6bb' stroke-width='7'/%3E%3C/svg%3E") repeat-y}
-h1{margin:0;font-size:0}
-h1 img{display:block;width:100%;height:auto;max-width:440px;margin:0 auto}
-#status{font-size:18px;font-weight:700;min-height:1.45em;margin:0}
-#status.end{background:var(--pink);color:var(--deep);padding:10px 14px;border-radius:12px}
-aside>*{flex-shrink:0}
-#sound:has(+[hidden]){grid-column:1/-1}
-.tray{display:flex;flex-wrap:wrap;align-items:center;min-height:40px;font-size:14px;gap:0 2px}
-.tray span{width:100%}
-.tray img{width:31px;height:39px;margin-right:-5px}
-.two .tray img{filter:drop-shadow(0 0 1px #ffe6bb) drop-shadow(0 0 1px #ffe6bb)}
-.tray b{margin-left:10px}
+@keyframes hop{from{transform:scale(1.06,.94)}to{transform:translateY(-12px)}}
+#app:has(#wait:not([hidden])) :is(aside,#full){opacity:.4;pointer-events:none}
+/* Plates: whose turn it is, what was eaten, the moves */
+#status,.trays,#moves{margin:0;background:var(--deep);border-radius:12px;padding:8px 12px}
+#status{display:flex;align-items:center;gap:10px;min-height:46px;font-size:18px;line-height:1.2;font-weight:700}
+#status::before{content:"";flex:none;width:16px;height:16px;border-radius:50%;border:2px solid var(--cream);background:var(--cream)}
+#status.black::before{background:#2a0f08}
+#status.busy::before{animation:think .6s ease-in-out infinite alternate}
+@keyframes think{to{transform:scale(.6)}}
+#status.end{background:var(--cream);color:var(--deep)}
+#status.end::before{display:none}
+.tray{display:flex;align-items:center;height:41px;font-size:14px}
+.tray span{flex:none;width:5.4em}
+.tray em{font-style:normal;opacity:.7}
+.tray div{display:flex;flex:1;min-width:0;padding-right:6px}
+.tray i{flex:0 1 25px;min-width:0}
+.tray i:last-child{flex:none;width:33px}
+.tray img{display:block;width:33px;height:41px;filter:drop-shadow(0 0 1px #ffe6bb) drop-shadow(0 0 1px #ffe6bb)}
+.tray b{flex:none}
 fieldset{border:0;padding:0;margin:0}
 legend{padding:0 0 5px;font-size:14px}
-.seg{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);background:var(--deep);border-radius:12px;padding:3px}
-.seg label{position:relative;cursor:pointer}
-.seg input{position:absolute;inset:0;opacity:0;margin:0;cursor:pointer}
-.seg span{display:grid;place-items:center;min-height:40px;border-radius:10px;font-weight:600;font-size:15px;padding:0 4px;text-align:center}
+.seg{display:flex;background:var(--deep);border-radius:12px;padding:3px}
+.seg label{position:relative;flex:1 1 0;min-width:max-content;cursor:pointer}
+.seg input{position:absolute;inset:0;width:100%;height:100%;opacity:0;margin:0;cursor:pointer}
+.seg span{display:grid;place-items:center;min-height:44px;border-radius:10px;font-weight:600;font-size:15px;line-height:1.15;padding:0 4px;text-align:center}
 .seg input:checked+span{background:var(--cream);color:var(--deep)}
 .seg input:focus-visible+span{outline:3px solid var(--pink);outline-offset:1px}
-#better,#colors{grid-column:1/-1}
 .row{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+#better,#colors{grid-column:1/-1}
+.acts,.acts div{display:flex;gap:8px}
+.acts{flex-direction:column}
+.acts button{flex:1 1 0;min-width:max-content;padding-inline:4px}
 button{font:600 15px/1.2 Figtree,system-ui,sans-serif;min-height:44px;border:0;border-radius:12px;background:#713927;color:var(--cream);cursor:pointer;padding:8px 10px}
-button:hover{background:#84462f}
-button:disabled{opacity:.45;cursor:default}
+button,.seg,#stage{-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
+button,.seg label{touch-action:manipulation}
+button:active{transform:translateY(1px);background:#612f20}
+button:disabled{opacity:.45;cursor:default;transform:none;background:#713927}
 button:focus-visible{outline:3px solid var(--pink);outline-offset:2px}
-button.main{background:var(--pink);color:var(--deep);grid-column:1/-1}
-button.main:hover{background:#ffb1c0}
-#moves{flex:1 1 90px;min-height:90px;overflow:auto;margin:0;padding:8px 12px;list-style:none;background:var(--deep);border-radius:12px;font-variant-numeric:tabular-nums}
+button.main,button.main:active{background:var(--pink);color:var(--deep)}
+/* A switch: pink with the knob to the right when it is on */
+.switch{display:flex;align-items:center;justify-content:space-between;padding-inline:12px 10px;text-align:left}
+.switch::after{content:"";flex:none;width:38px;height:22px;border-radius:11px;background:radial-gradient(circle,#d9a98a 0 7px,#0000 7.6px) -8px 0/100% 100% no-repeat var(--deep);transition:background-position .15s}
+.switch[aria-pressed=true]::after{background-image:radial-gradient(circle,var(--deep) 0 7px,#0000 7.6px);background-position:8px 0;background-color:var(--pink)}
+#moves{flex:1 1 100px;min-height:100px;max-height:none;overflow:auto;list-style:none;font-variant-numeric:tabular-nums}
 #moves li{display:grid;grid-template-columns:2.4em 1fr 1fr;line-height:1.75}
 #moves li i{font-style:normal;opacity:.7}
 #moves .now{font-weight:700;color:var(--pink)}
-#moves p{margin:0;opacity:.85;font-size:15px}
-#promo{position:absolute;inset:0;display:grid;place-content:center;background:#38150966;padding:16px}
+#moves .tip{display:block;opacity:.85;font-size:15px;line-height:1.45}
+#promo{position:absolute;inset:0;display:grid;place-content:center;background:#381509a6;padding:16px}
 #promo[hidden],[hidden]{display:none!important}
 #promo div{background:var(--cream);color:var(--deep);border-radius:20px;padding:18px;text-align:center}
 #promo p{margin:0 0 10px;font-weight:700;font-size:18px}
 #promo section{display:flex;gap:8px}
-#promo button{background:#f7d9a6;color:var(--deep);padding:6px;width:72px;border-radius:14px}
-#promo button:hover{background:var(--pink)}
+#promo button{background:#f7d9a6;color:var(--deep);padding:6px;width:clamp(64px,8vw,92px);border-radius:14px}
+#promo button:active{background:var(--pink)}
 #promo img{width:100%;display:block}
-#full{position:absolute;right:12px;top:12px;width:44px;padding:0;display:grid;place-items:center;border-radius:50%;background:var(--choc)}
-#full:hover{background:#713927}
+#full{position:absolute;right:10px;top:10px;width:44px;padding:0;display:grid;place-items:center;border-radius:50%;background:var(--choc)}
 #full svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
 #full .in,.full #full .out{display:none}
 .full #full .in{display:block}
-.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
-@media(max-width:860px){
-  html,body{height:auto}
-  #app{display:block;height:auto}
-  #stage{height:min(98vw,68vh);min-height:330px}
-  aside{padding:36px 18px 28px;display:grid;grid-template-columns:1fr 1fr;overflow:visible;align-items:start}
-  aside>*{grid-column:1/-1}
-  #edge{grid-area:auto;right:0;bottom:auto;width:auto;height:22px;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='22'%3E%3Cpath d='M-8 9C0 9 0 15 8 15S16 9 24 9 32 15 40 15' fill='none' stroke='%23381509' stroke-width='11'/%3E%3Cpath d='M-8 9C0 9 0 15 8 15S16 9 24 9 32 15 40 15' fill='none' stroke='%23ffe6bb' stroke-width='7'/%3E%3C/svg%3E") repeat-x}
-  .tray{grid-column:auto}
-  #moves{max-height:210px}
-  .acts{order:-1}#status{order:-2}h1{order:-3}
+.sr{position:fixed;left:0;top:0;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+@media(hover:hover){
+  button:hover:not(:disabled,.main,:active){background:#84462f}
+  button.main:hover{background:#ffb1c0}
+  #promo button:hover:not(:active){background:var(--pink)}
 }
-/* Full screen: the board, with the status and the main buttons in a slim bar below */
+/* Phones on their side */
+@media(max-height:500px){h1{padding:12px 14px 0 32px}aside{padding:10px 14px 14px 32px;gap:10px}.game,.setup{gap:10px}}
+/* Upright screens: the logo lies on the table above the board, the panel comes below and the page scrolls */
+@media(max-aspect-ratio:11/10){
+  html,body{height:auto}
+  body{background:var(--choc)}
+  #app{--inset:clamp(64px,16vw,112px);grid-template:minmax(calc(var(--inset) + min(86vw,60svh)),1fr) auto/minmax(0,1fr);height:auto;min-height:100svh}
+  #stage{grid-area:1/1}
+  h1{grid-area:1/1;justify-self:center;align-self:start;z-index:1;padding:8px 0 0;background:none;pointer-events:none}
+  h1 img{width:auto;height:calc(var(--inset) - 8px)}
+  #app:has(#promo:not([hidden])) h1{opacity:.35}
+  aside{grid-area:2/1;padding:34px 16px 24px;overflow:visible}
+  #edge{grid-area:2/1;width:auto;height:22px;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='22'%3E%3Cpath d='M-8 9C0 9 0 15 8 15S16 9 24 9 32 15 40 15' fill='none' stroke='%23381509' stroke-width='11'/%3E%3Cpath d='M-8 9C0 9 0 15 8 15S16 9 24 9 32 15 40 15' fill='none' stroke='%23ffe6bb' stroke-width='7'/%3E%3C/svg%3E") repeat-x}
+  #moves{flex:none;max-height:210px}
+}
+@media(max-aspect-ratio:11/10) and (min-width:640px){
+  aside{display:grid;grid-template-columns:1fr 1fr;gap:24px;padding-inline:24px}
+  #moves{flex:1 1 100px;height:0}
+}
+/* Full screen: only the board, whose turn it is and the main buttons */
 .full,.full body{height:100%;overflow:hidden}
-.full #app{position:fixed;inset:0;z-index:1;display:flex;flex-direction:column;height:auto;min-height:0}
-.full #stage{flex:1;height:auto;min-height:0}
-.full aside{display:flex;flex-flow:row wrap;align-items:center;justify-content:center;gap:8px 18px;padding:10px 12px;overflow:visible}
-.full aside>:not(#status,.acts){display:none}
-.full #status{order:0;font-size:16px}
-.full #status.end{padding:6px 12px}
-.full .acts{order:1;display:flex}
-.full .acts button{padding:6px 12px}
-@media(max-width:560px){.full .acts{width:100%;gap:6px}.full .acts button{flex:1 1 auto;padding:4px 6px;font-size:14px}}
+.full #app{--inset:0px;position:fixed;inset:0;z-index:1;height:auto;min-height:0;grid-template:minmax(0,1fr)/minmax(0,1fr) 176px}
+.full #stage{grid-area:1/1}
+.full :is(h1,.trays,#moves,.setup){display:none}
+.full aside{grid-area:1/2;padding:16px 12px 16px 30px;justify-content:safe center}
+.full #edge{grid-area:1/2}
+.full .game{flex:none}
+.full #status{font-size:16px;min-height:56px}
+.full .acts div{display:contents}
+.full .acts button{flex:none}
+@media(max-aspect-ratio:11/10){
+  .full #app{grid-template:minmax(0,1fr) auto/minmax(0,1fr)}
+  .full aside{display:block;grid-area:2/1;padding:28px 10px 10px}
+  .full #edge{grid-area:2/1}
+  .full .game{gap:8px}
+  .full #status{min-height:40px;justify-content:center}
+  .full .acts{flex-direction:row;gap:6px}
+  .full .acts button{flex:1 1 auto;min-width:0;padding:4px 6px;font-size:14px}
+}
+@media(max-height:360px) and (min-aspect-ratio:11/10){.full aside{padding-block:6px}.full .game{gap:6px}.full .acts{gap:6px}.full #status{min-height:0;padding-block:3px}}
+@media(max-width:380px) and (max-aspect-ratio:11/10){.full .acts{flex-direction:column}.full .acts div{display:flex;gap:6px}}
+@media(prefers-reduced-motion:reduce){#wait::before,#status::before{animation:none!important}.switch::after{transition:none}}
 </style>
 <script type="importmap">{"imports":{"three":"./lib/three/three.module.min.js","three/addons/":"./lib/three/addons/"}}</script>
 </head>
@@ -106,29 +154,33 @@ button.main:hover{background:#ffb1c0}
     <button id="full" aria-label="Full screen" aria-pressed="false" title="Full screen"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="out" d="M9 4H4v5M15 4h5v5M9 20H4v-5M15 20h5v-5"/><path class="in" d="M4 9h5V4M20 9h-5V4M4 15h5v5M20 15h-5v5"/></svg></button>
     <div id="promo" role="dialog" aria-modal="true" aria-labelledby="promo-title" hidden><div><p id="promo-title">Turn your pawn into</p><section></section></div></div>
   </main>
+  <h1><img src="logo.webp" width="1000" height="343" alt="CakeMate"></h1>
   <aside>
-    <div id="edge"></div>
-    <h1><img src="logo.webp" width="1000" height="343" alt="CakeMate"></h1>
-    <p id="status" role="status">White to move</p>
-    <div class="row acts">
-      <button class="main" id="new">New game</button>
-      <button id="undo">Undo</button><button id="hint">Hint</button>
-      <button id="flip">Flip board</button><button id="reset">Reset view</button>
+    <div class="game">
+      <p id="status" role="status">White to move</p>
+      <div class="acts">
+        <div><button id="new">New game</button><button id="undo">Undo</button><button id="hint">Hint</button></div>
+        <div><button id="flip">Flip board</button><button id="reset">Reset view</button></div>
+      </div>
+      <div class="trays"><div class="tray" id="eatenw"></div><div class="tray" id="eatenb"></div></div>
+      <ol id="moves" aria-label="Moves"></ol>
     </div>
-    <div class="tray" id="eatenw"></div>
-    <div class="tray" id="eatenb"></div>
-    <fieldset><legend>Play</legend><div class="seg">
-      <label><input type="radio" name="mode" id="mode-w" value="w"><span>As White</span></label>
-      <label><input type="radio" name="mode" id="mode-b" value="b"><span>As Black</span></label>
-      <label><input type="radio" name="mode" id="mode-2" value="2"><span>Two players</span></label></div></fieldset>
-    <fieldset id="levels"><legend>Computer strength</legend><div class="seg">
-      <label><input type="radio" name="level" id="level-easy" value="easy"><span>Easy</span></label>
-      <label><input type="radio" name="level" id="level-medium" value="medium"><span>Medium</span></label>
-      <label><input type="radio" name="level" id="level-hard" value="hard"><span>Hard</span></label></div></fieldset>
-    <ol id="moves" aria-label="Moves"></ol>
-    <div class="row"><button id="colors" aria-pressed="false">Optional colors off</button><button id="better" hidden></button></div>
-    <div class="row"><button id="sound" aria-pressed="true">Sound on</button><button id="music" aria-pressed="true" hidden>Music on</button></div>
+    <div class="setup">
+      <fieldset><legend>Play</legend><div class="seg">
+        <label><input type="radio" name="mode" id="mode-w" value="w"><span>As White</span></label>
+        <label><input type="radio" name="mode" id="mode-b" value="b"><span>As Black</span></label>
+        <label><input type="radio" name="mode" id="mode-2" value="2"><span>Two players</span></label></div></fieldset>
+      <fieldset id="levels"><legend>Computer strength</legend><div class="seg">
+        <label><input type="radio" name="level" id="level-easy" value="easy"><span>Easy</span></label>
+        <label><input type="radio" name="level" id="level-medium" value="medium"><span>Medium</span></label>
+        <label><input type="radio" name="level" id="level-hard" value="hard"><span>Hard</span></label></div></fieldset>
+      <div class="row">
+        <button class="switch" id="sound" aria-pressed="true">Sound</button><button class="switch" id="music" aria-pressed="true">Music</button>
+        <button class="switch" id="colors" aria-pressed="false">Optional colors</button><button id="better" hidden></button>
+      </div>
+    </div>
   </aside>
+  <div id="edge"></div>
 </div>
 <div class="sr" id="say" aria-live="polite"></div>
 <script>

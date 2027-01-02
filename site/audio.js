@@ -15,7 +15,7 @@ async function load(name) {
 }
 
 // Browsers allow sound only after a tap or key press, so nothing is fetched before the first one
-export function startAudio(onTune) {
+export function startAudio() {
   if (started) return; started = true;
   try {
     ctx = new AudioContext();
@@ -23,7 +23,7 @@ export function startAudio(onTune) {
   } catch { ctx = null; return; }
   setAudio(on);
   for (const n of EFFECTS) load(n).then(b => { if (b) clips[n] = b; });
-  load(TUNE).then(b => { if (b && b.duration > FADE * 3) { tune.buffer = b; onTune?.(); setInterval(pump, 500); pump(); } });
+  load(TUNE).then(b => { if (b && b.duration > FADE * 3) { tune.buffer = b; setInterval(pump, 500); pump(); } });
   document.addEventListener('visibilitychange', () => document.hidden ? ctx.suspend() : ctx.resume());
 }
 

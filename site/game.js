@@ -14,7 +14,8 @@ try { saved = JSON.parse(localStorage.getItem('cakemate')) || {}; } catch {}
 const opt = { mode: ['w', 'b', '2'].includes(saved.mode) ? saved.mode : 'w', level: LEVELS[saved.level] ? saved.level : 'medium', sound: saved.sound !== false, music: saved.music !== false, colors: saved.colors === true };
 let list = [], sans = [], game = new Chess(), flipped = opt.mode === 'b';
 for (const q of Array.isArray(saved.list) ? saved.list : []) { const m = find(q); if (!m) break; sans.push(game.san(m)); game.make(m); list.push({ from: m.from, to: m.to, promo: m.promo }); }
-const snapshot = () => ({ ...opt, list });
+let old = Array.isArray(saved.old?.list) && ['w', 'b', '2'].includes(saved.old.mode) ? saved.old : null; // the game before this one and who played it, until a new one replaces it
+const snapshot = () => ({ ...opt, list, old });
 const save = () => { try { localStorage.setItem('cakemate', JSON.stringify(snapshot())); } catch {} };
 function find(q) { return game.moves().find(m => m.from === q.from && m.to === q.to && m.promo === (q.promo || 0)); }
 const human = () => opt.mode === '2' || (opt.mode === 'w') === (game.turn > 0);
@@ -198,8 +199,7 @@ const crumbsOf = ({ white, file }) => opt.colors ? [...(white ? ['#fffaf0', '#f2
 
 /* ---------- Sound ---------- */
 setAudio(opt);
-let tuned = false;
-for (const e of ['pointerup', 'keydown']) addEventListener(e, () => startAudio(() => { tuned = true; panel(); }), { capture: true });
+for (const e of ['pointerup', 'keydown']) addEventListener(e, () => startAudio(), { capture: true });
 const CRUNCH = { p: 'macaron', b: 'chocolate', n: 'biscuit', r: 'cake', q: 'cake', k: 'cake' };
 function announce(over, m, victim) {
   const step = 'move-' + (1 + Math.floor(Math.random() * 3));
@@ -242,7 +242,7 @@ async function play(m, dropped) {
   }
   if (m.promo) { scene.remove(g); const q = spawn(m.promo * -game.turn, m.to & 7, m.to); tween(320, t => q.scale.setScalar(SCALE * (.2 + .8 * t + .25 * Math.sin(Math.PI * t)))); }
   else tween(420, t => squash(g, -.24 * Math.exp(-5 * t) * Math.cos(t * 15) * (1 - t)), t => t);
-  const over = game.result();
+  const over = game.result(); $('say').textContent = `${side(-game.turn)} played ${san}`;
   announce(over, m, victim);
   if (over?.winner) { const k = pieces[game.king[-over.winner]]; tween(900, t => { const d = .52 * (1 - Math.exp(-5 * t) * Math.cos(t * 9)); k.scale.set(SCALE * (1 + d * .5), SCALE * (1 - d), SCALE * (1 + d * .5)); k.rotation.z = -.22 * t; }, t => t); } // sinks like a failed soufflé
   busy = false; panel(); drawMarks(); next();
@@ -267,29 +267,32 @@ async function next() {
 
 /* ---------- Panel ---------- */
 const side = t => t > 0 ? 'White' : 'Black', WORTH = { p: 1, n: 3, b: 3, r: 5, q: 9 };
+const played = () => list.filter((_, i) => opt.mode === '2' || !(i % 2) === (opt.mode === 'w')).length; // moves made by people
 function panel() {
-  const over = game.result(), st = $('status');
-  st.className = over ? 'end' : '';
-  st.textContent = over ? (over.winner ? `CakeMate! ${side(over.winner)} wins` : `Draw: ${over.why}`) : human() ? `${side(game.turn)} to move${game.inCheck() ? ', in check' : ''}` : `${side(game.turn)} is thinking…`;
+  const over = game.result(), st = $('status'), duel = opt.mode === '2', me = opt.mode === 'w' ? 1 : -1, check = game.inCheck();
+  st.className = over ? 'end' : (game.turn > 0 ? 'white' : 'black') + (human() ? '' : ' busy');
+  st.textContent = over ? (over.winner ? `CakeMate! ${duel ? side(over.winner) + ' wins' : over.winner === me ? 'You win' : 'The computer wins'}` : `Draw: ${over.why}`)
+    : duel ? `${side(game.turn)} to move${check ? ', in check' : ''}` : human() ? `Your move${check ? ', you are in check' : ''}` : 'The computer is thinking…';
+  $('new').classList.toggle('main', !!over);
   let sum = 0; for (const id of eaten) sum += (id[1] === 'b' ? 1 : -1) * (WORTH[id[0]] || 0);
   for (const [el, prey, name, lead] of [['eatenw', 'b', 'White', sum], ['eatenb', 'w', 'Black', -sum]]) {
     const ids = eaten.filter(i => i[1] === prey).sort((a, b) => WORTH[b[0]] - WORTH[a[0]]);
-    $(el).innerHTML = `<span>${ids.length ? `${name} has eaten` : `${name} has eaten nothing yet`}</span>` + ids.map(i => `<img src="${shots[shotKey(i)]}" alt="${NAME[i[0]]}">`).join('') + (lead > 0 ? `<b>+${lead}</b>` : '');
+    $(el).innerHTML = `<span>${name} ate</span>` + (ids.length ? `<div>${ids.map(i => `<i><img src="${shots[shotKey(i)]}" alt="${NAME[i[0]]}"></i>`).join('')}</div>` : '<em>nothing yet</em>') + (lead > 0 ? `<b>+${lead}</b>` : '');
   }
   const rows = []; for (let i = 0; i < sans.length; i += 2) rows.push(`<li><i>${i / 2 + 1}.</i>${[i, i + 1].map(k => `<span class="${k === sans.length - 1 ? 'now' : ''}">${sans[k] || ''}</span>`).join('')}</li>`);
-  $('moves').innerHTML = rows.join('') || '<p>Tap a piece to see where it can go, or drag it there. Drag the table to look around.</p>';
+  if (!played()) rows.push(`<li class="tip">${old ? 'New game! Undo brings the last one back.' : 'Tap a piece to see where it can go, or drag it there. Drag the table to look around, pinch or scroll to zoom.'}</li>`);
+  $('moves').innerHTML = rows.join('');
   $('moves').scrollTop = 1e6;
-  $('undo').disabled = !list.length; $('hint').disabled = !!over || !human() || busy;
+  $('undo').disabled = !played() && !old; $('hint').disabled = !!over || !human() || busy;
   $('levels').hidden = opt.mode === '2';
   $('mode-' + opt.mode).checked = true; $('level-' + opt.level).checked = true;
-  for (const k of ['sound', 'music']) { $(k).textContent = `${k === 'sound' ? 'Sound' : 'Music'} ${opt[k] ? 'on' : 'off'}`; $(k).setAttribute('aria-pressed', opt[k]); }
-  $('music').hidden = !tuned;
-  const c = $('colors'); if (c) { c.textContent = `Optional colors ${opt.colors ? 'on' : 'off'}`; c.setAttribute('aria-pressed', opt.colors); } document.body.classList.toggle('two', opt.colors);
+  for (const k of ['sound', 'music', 'colors']) $(k)?.setAttribute('aria-pressed', opt[k]);
 }
 function rebuild() { epoch++; busy = false; tweens = []; $('promo').hidden = true; controls.enabled = true; drag = null; layOut(); select(-1); panel(); save(); }
 function rewind(n) { const keep = list.slice(0, Math.max(0, list.length - n)); game = new Chess(); list = []; sans = []; for (const q of keep) { const m = find(q); sans.push(game.san(m)); game.make(m); list.push(q); } }
-$('new').onclick = () => { sound('new-game'); game = new Chess(); list = []; sans = []; rebuild(); next(); };
-$('undo').onclick = () => { sound('undo'); rewind(1); if (opt.mode !== '2' && !human() && list.length) rewind(1); rebuild(); next(); };
+$('new').onclick = () => { sound('new-game'); if (played()) old = { list, mode: opt.mode }; replace([]); };
+const replace = moves => { game = new Chess(); list = []; sans = []; for (const q of moves) { const m = find(q); if (!m) break; sans.push(game.san(m)); game.make(m); list.push({ from: m.from, to: m.to, promo: m.promo }); } rebuild(); next(); };
+$('undo').onclick = () => { sound('undo'); if (!played() && old) { const back = old, same = opt.mode === back.mode; old = null; opt.mode = back.mode; replace(back.list); if (!same && back.mode !== '2') turn(back.mode === 'b'); return; } rewind(1); if (opt.mode !== '2' && !human() && list.length) rewind(1); rebuild(); next(); };
 $('hint').onclick = async () => { const mine = epoch; $('hint').disabled = true; $('hint').textContent = 'Looking…'; const r = await ask('hard'); $('hint').textContent = 'Hint'; if (mine === epoch) { sound('hint'); select(-1); hinted = r; drawMarks(); $('say').textContent = `Try ${sqName(r.from)} to ${sqName(r.to)}`; } panel(); };
 $('flip').onclick = () => { sound('button'); turn(!flipped); };
 $('reset').onclick = () => { sound('button'); swing(); };
@@ -320,10 +323,11 @@ const tilt = () => camera.aspect < 1.15 ? .62 : .8; // radians from straight dow
 function home() { // the closest view that still holds the board and the tallest pieces
   const c = camera.clone(), dir = new THREE.Vector3(0, Math.cos(tilt()), Math.sin(tilt())), pts = [];
   for (const x of [-4.55, 4.55]) pts.push([x, -.4, 4.55], [x, 0, -4.55], [x * .86, 1.55, -3.5]);
+  const roof = 2 * (parseFloat(getComputedStyle(view).scrollMarginTop) || 0) / (view.clientHeight || 1); // the part of the picture under the logo
   let d = 20, tz = 0;
   for (let i = 0; i < 30; i++) {
     c.position.copy(dir).multiplyScalar(d).add(new THREE.Vector3(0, 0, tz)); c.lookAt(0, 0, tz); c.updateMatrixWorld();
-    const q = pts.map(p => new THREE.Vector3(...p).project(c)), X = Math.max(...q.map(p => Math.abs(p.x))), hi = Math.max(...q.map(p => p.y)), lo = Math.min(...q.map(p => p.y));
+    const q = pts.map(p => new THREE.Vector3(...p).project(c)), X = Math.max(...q.map(p => Math.abs(p.x))), hi = Math.max(...q.map(p => p.y)) + roof, lo = Math.min(...q.map(p => p.y));
     tz -= (hi + lo) / 2 * d * .25; d *= 1 + (Math.max(X, (hi - lo) / 2) / .965 - 1) * .7;
   }
   const s = flipped ? -1 : 1; return { pos: new THREE.Vector3(0, dir.y * d, (dir.z * d + tz) * s), target: new THREE.Vector3(0, 0, tz * s), d };
@@ -368,7 +372,10 @@ async function go(s, dropped) {
   const box = $('promo'), mine = epoch; box.querySelector('section').innerHTML = [5, 4, 3, 2].map(t => { const k = KIND[t]; return `<button data-t="${t}" id="promo-${k}"><img src="${shots[shotKey(idOf(t * game.turn, s & 7))]}" alt="">${NAME[k][0].toUpperCase() + NAME[k].slice(1)}</button>`; }).join('');
   box.hidden = false; $('promo-q').focus();
   // The tap that moved the pawn ends as a click on this box, so only a press that began here counts (detail is 0 from the keyboard)
-  const pick = await new Promise(done => { let fresh = false; box.onpointerdown = () => { fresh = true; }; box.onclick = e => { if (!fresh && e.detail) return; const b = e.target.closest('button'); if (b) done(+b.dataset.t); else if (e.target === box) done(0); }; box.onkeydown = e => { if (e.key === 'Escape') done(0); }; });
+  const pick = await new Promise(done => { let fresh = false; box.onpointerdown = () => { fresh = true; }; box.onclick = e => { if (!fresh && e.detail) return; const b = e.target.closest('button'); if (b) done(+b.dataset.t); else if (e.target === box) done(0); }; box.onkeydown = e => {
+    if (e.key === 'Escape') done(0);
+    if (e.key === 'Tab') { e.preventDefault(); const b = [...box.querySelectorAll('button')]; b[(b.indexOf(document.activeElement) + (e.shiftKey ? b.length - 1 : 1)) % b.length].focus(); }
+  }; });
   if (mine !== epoch) return true;
   box.hidden = true; view.focus({ preventScroll: true });
   if (pick) play(ms.find(m => m.promo === pick), dropped); else { const g = pieces[sel]; if (g) g.position.copy(at(sel)); select(-1); }
@@ -415,6 +422,7 @@ view.addEventListener('keydown', e => {
 /* ---------- Start ---------- */
 if (flipped) board.paint(true);
 layOut(); panel(); drawMarks(); const sizer = new ResizeObserver(resize); sizer.observe(view); resize();
+const latest = new ResizeObserver(() => { $('moves').scrollTop = 1e6; }); latest.observe($('moves'));
 started = true; $('wait').hidden = true; try { sessionStorage.removeItem('cakemate-repair'); } catch {} next();
 setTimeout(settled, 5000);
 const better = $('better'); // missing for a moment when the browser still holds an older page
