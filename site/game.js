@@ -11,7 +11,7 @@ const calm = matchMedia('(prefers-reduced-motion: reduce)'), SCALE = 1.1;
 /* ---------- State: the list of moves is the whole game ---------- */
 let saved = {};
 try { saved = JSON.parse(localStorage.getItem('cakemate')) || {}; } catch {}
-const opt = { mode: ['w', 'b', '2'].includes(saved.mode) ? saved.mode : 'w', level: LEVELS[saved.level] ? saved.level : 'medium', sound: saved.sound !== false, music: saved.music !== false, colors: saved.colors === true };
+const opt = { mode: ['w', 'b', '2'].includes(saved.mode) ? saved.mode : 'w', level: LEVELS[saved.level] ? saved.level : 'medium', sound: saved.sound !== false, music: saved.music !== false, colors: saved.colors === true, folded: saved.folded === true };
 let list = [], sans = [], game = new Chess(), flipped = opt.mode === 'b';
 for (const q of Array.isArray(saved.list) ? saved.list : []) { const m = find(q); if (!m) break; sans.push(game.san(m)); game.make(m); list.push({ from: m.from, to: m.to, promo: m.promo }); }
 let who = list.length ? saved.who || opt.mode : null; // the side people played when they last moved, or nothing when they have not
@@ -293,6 +293,8 @@ function panel() {
     $('go').textContent = over ? 'New game' : played() ? 'Continue' : 'Play'; $('again').textContent = over ? 'See the board' : 'New game'; $('again').hidden = !over && !played();
     $('cakes').innerHTML = ['rw0', 'pw1', 'qw3', 'pb6', 'nb1'].map(k => `<img src="${shots[shotKey(k)]}" alt="">`).join('');
   }
+  root.classList.toggle('folded', opt.folded);
+  if ($('fold')) { $('fold').setAttribute('aria-expanded', !opt.folded); $('fold').setAttribute('aria-label', `${opt.folded ? 'Show' : 'Hide'} captures and moves`); }
   for (const k of ['sound', 'music', 'colors']) $(k)?.setAttribute('aria-pressed', opt[k]);
 }
 const latestMove = () => $('moves').scrollTo(1e6, 1e6);
@@ -338,6 +340,7 @@ if ($('go')) {
   $('again').onclick = () => { if (game.result()) sound('button'); else $('new').onclick(); enter(); };
 }
 small.onchange = () => { if (!small.matches) showMenu(false); fill(!small.matches && !!document.fullscreenElement); next(); };
+if ($('fold')) $('fold').onclick = () => { sound('button'); opt.folded = !opt.folded; panel(); save(); };
 for (const k of ['sound', 'music']) $(k).onclick = () => { opt[k] = !opt[k]; setAudio(opt); panel(); save(); };
 if ($('colors')) $('colors').onclick = () => {
   sound('button'); opt.colors = !opt.colors; if (!in3d) renderer.two = opt.colors;

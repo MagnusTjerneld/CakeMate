@@ -26,7 +26,7 @@ h1 img{display:block;width:min(100%,var(--logo)*2.915);height:auto;margin:0 auto
 aside{grid-area:2/2;padding-block:14px 18px;display:flex;flex-direction:column;gap:14px;overflow:auto}
 aside>*,.game>*{flex-shrink:0}
 .game,.setup,.opts{display:flex;flex-direction:column;gap:14px}
-.title,.start,#menu{display:none}
+.title,.start,#menu,#fold{display:none}
 .game{flex:1 0 auto}
 #edge{grid-area:1/2/3/3;z-index:1;width:22px;pointer-events:none;background:var(--down)}
 #stage{overflow:hidden}
@@ -149,8 +149,14 @@ h1,#full{display:none}
 aside{grid-area:2/1;padding:30px 12px 12px;overflow:visible}
 #edge{grid-area:2/1;width:auto;height:22px;background:var(--across)}
 /* The game: the board, then whose turn it is, what was eaten, the moves on one line, and the buttons by the thumb */
-.game{gap:8px}
-#status{height:46px;font-size:17px;padding-block:0}
+.game{gap:8px;position:relative}
+#fold{display:grid;place-items:center;position:absolute;right:1px;top:1px;width:44px;padding:0;background:none}
+#fold svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
+.folded #fold svg{transform:rotate(180deg)}
+#status.end+#fold{color:var(--deep)}
+.folded :is(.trays,#moves){display:none!important}
+.folded .acts{margin-top:auto}
+#status{height:46px;font-size:17px;padding-block:0;padding-right:46px}
 .trays{padding-block:4px}
 .tray{height:35px}
 .tray i{flex-basis:22px}
@@ -224,6 +230,7 @@ html:not(.menu) .setup{display:none}
   <aside>
     <div class="game">
       <p id="status" role="status">White to move</p>
+      <button id="fold" aria-label="Hide captures and moves" aria-expanded="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
       <div class="acts">
         <div><button id="menu">Menu</button><button id="new">New game</button><button id="undo">Undo</button><button id="hint">Hint</button></div>
         <div><button id="flip">Flip board</button><button id="reset">Reset view</button></div>
